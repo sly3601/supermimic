@@ -52,7 +52,8 @@ constexpr char kHybridGaitContract[] = "ef3bfbb7be7b1350eca8b7ef3211e9070947c663
 constexpr char kDiagonalHybridGaitContract[] = "3320576f27f15e63d83b01b13b0f743e3f9c46b4e626a0e8adff40fc345c6d48";
 constexpr char kSuperMimicContractId[] = "sysu219.supermimic_go2_key9_history10.v1";
 constexpr char kSuperMimicContract[] = "012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2";
-constexpr char kSuperMimicModel[] = "pure_hybrid_gait_key3.onnx";
+constexpr char kSuperMimicSlot3Model[] = "pure_hybrid_gait_key3.onnx";
+constexpr char kSuperMimicSlot4Model[] = "pure_hybrid_gait_key4.onnx";
 constexpr char kHybridVelocityGaitId[] = "sysu219.pure_hybrid_gait77.v1";
 constexpr char kHybridVelocityGaitContract[] = "9f517ad3d0bf8e566e2d365d17c1a3a455db3c4c644ad8711d7eedbb0403c055";
 constexpr char kDiagonalHybridVelocityGaitContract[] = "4e59ccf367ca6e9de22f18127448059f482187b8da137e26ea765398bc2b61bc";
@@ -483,9 +484,12 @@ struct FlatPpoTracker::Impl {
         const auto fingerprint = metadata(meta, "sysu219.contract_sha256");
         const auto contract = metadata(meta, "sysu219.contract_id");
         const auto modelName = path.filename().string();
+        const bool slot3 = modelName == kSuperMimicSlot3Model;
+        const bool slot4 = modelName == kSuperMimicSlot4Model;
         supermimic = mode == Mode::HybridGait && contract == kSuperMimicContractId;
-        if (supermimic != (modelName == kSuperMimicModel))
-            throw std::runtime_error("Keyboard slot 3 requires the SYSU219 SuperMimic policy");
+        if (supermimic != (slot3 || slot4) ||
+            (supermimic && metadata(meta, "sysu219.keyboard_slot") != (slot3 ? "3" : "4")))
+            throw std::runtime_error("SYSU219 SuperMimic policy does not match keyboard slot 3 or 4");
         hybrid_velocity = mode == Mode::HybridGait && contract == kHybridVelocityGaitId;
         hybrid_fixedstand_cycle_motion = mode == Mode::HybridGait && contract == kHybridFixedstandCycleMotionId;
         hybrid_fixedstand_pitch = hybrid_fixedstand_cycle_motion ||

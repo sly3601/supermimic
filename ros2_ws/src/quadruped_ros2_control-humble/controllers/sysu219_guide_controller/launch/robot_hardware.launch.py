@@ -35,12 +35,12 @@ PURE_POLICIES = {
     'hybrid': ('pure_hybrid_gait_ppo', 'sysu219.pure_hybrid_gait74.v1', 74),
 }
 
-SUPERMIMIC_SLOT = 'pure_hybrid_gait_key3'
+SUPERMIMIC_SLOTS = (3, 4)
 SUPERMIMIC_ID = ('sysu219.supermimic_go2_key9_history10.v1', 740)
 SUPERMIMIC_FINGERPRINT = '012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2'
 
 
-def require_policy_artifact(model, expected_identity, accepted=None):
+def require_policy_artifact(model, expected_identity, accepted=None, *, keyboard_slot=None):
     manifest = model.with_suffix('.json')
     if not model.is_file() or model.stat().st_size == 0 or not manifest.is_file():
         raise RuntimeError(f'真机启动前需要本工作区已导出的策略和清单：{model}、{manifest}。')
@@ -52,6 +52,7 @@ def require_policy_artifact(model, expected_identity, accepted=None):
         if accepted is not None:
             expected_identity = accepted.get(info['contract_sha256'])
         valid = (identity == expected_identity
+                 and (keyboard_slot is None or info['keyboard_slot'] == keyboard_slot)
                  and contract['kp'] == [260.0] * 12 and contract['kd'] == [3.8] * 12
                  and hashlib.sha256(contract_bytes).hexdigest() == info['contract_sha256']
                  and hashlib.sha256(model.read_bytes()).hexdigest() == info['onnx_sha256'])
@@ -74,8 +75,9 @@ def require_pure_policy(model_dir, kind):
         }
     require_policy_artifact(model_dir / f'{name}.onnx', identity, accepted)
     if kind == 'hybrid':
-        require_policy_artifact(model_dir / f'{SUPERMIMIC_SLOT}.onnx', SUPERMIMIC_ID,
-                                {SUPERMIMIC_FINGERPRINT: SUPERMIMIC_ID})
+        for slot in SUPERMIMIC_SLOTS:
+            require_policy_artifact(model_dir / f'pure_hybrid_gait_key{slot}.onnx', SUPERMIMIC_ID,
+                                    {SUPERMIMIC_FINGERPRINT: SUPERMIMIC_ID}, keyboard_slot=slot)
 
 
 def after_success(process, next_process):
