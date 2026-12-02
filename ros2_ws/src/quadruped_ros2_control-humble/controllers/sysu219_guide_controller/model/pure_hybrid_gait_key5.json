@@ -1,6 +1,6 @@
 {
-  "checkpoint": "model_14650.pt",
-  "checkpoint_sha256": "9b2d04817e5225683ccda3cfb9c0fb5d05affd4a8542159993e21f338639396e",
+  "checkpoint": "model_18700.pt",
+  "checkpoint_sha256": "1056fcb32c122de9a4ce8666ca86beea09e20a6a0ce9431b8d847844246703d2",
   "contract": {
     "id": "sysu219.supermimic_go2_key9_history10.v1",
     "observation_width": 740,
@@ -185,8 +185,8 @@
     "raw_action_limit": 3.0
   },
   "contract_sha256": "012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2",
-  "onnx_sha256": "bc96efe5b8bf604075485daadf04064b72569c67c6e64c1057322fe1db5e5ba3",
-  "onnx_reference_vs_torch_max_abs": 3.5762786865234375e-06,
-  "run": "resume-fall-cost-80-integrated-slip-weight-5-perturbation-bank-2026-12-02_17-32-29_006359",
+  "onnx_sha256": "77d84e01ea805c5ef7a5c8688227d9daa2a74080ee7346d94dfe2a13fb9c67b1",
+  "onnx_reference_vs_torch_max_abs": 4.0531158447265625e-06,
+  "run": "resume-fall-cost-80-integrated-slip-weight-5-stance-slide-x10-touchdown-2-low-friction-perturbation-bank-2026-12-02_23-13-33_327990",
   "keyboard_slot": 5
 }
