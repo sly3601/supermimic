@@ -1,9 +1,9 @@
 {
-  "checkpoint": "model_1050.pt",
-  "checkpoint_sha256": "6491797e30aab33d5adbe7b8c5024b68d84bed9f3c15adf86457440ed3fea2a9",
+  "checkpoint": "model_11275.pt",
+  "checkpoint_sha256": "cabfadb16b1fe41e1cf96a6b51937525db9ea2f0939bfe5e60001f62b16952d7",
   "contract": {
-    "id": "sysu219.pure_hybrid_gait74.velocity_odom.v1",
-    "observation_width": 74,
+    "id": "sysu219.supermimic_go2_key9_history10.v1",
+    "observation_width": 740,
     "actor_joint_order": [
       "FL_hip_joint",
       "FR_hip_joint",
@@ -26,7 +26,7 @@
       "joint_vel",
       "actions",
       "local_gait_reference",
-      "odometry_linear_velocity"
+      "odometry_position_delta"
     ],
     "velocity_frame": "body",
     "gravity": "world negative unit Z expressed in body frame",
@@ -163,26 +163,30 @@
     ],
     "gait_phase_source": "shared 250 Hz WaveGenerator control time",
     "odometry_period_s": 0.004,
-    "odometry_linear_velocity": {
+    "odometry_position_delta": {
       "order": [
-        "vx",
-        "vy",
-        "vz"
+        "x",
+        "y",
+        "z"
       ],
-      "units": "m/s",
-      "frame": "current odometry heading axes in XY and world Z"
+      "units": "m",
+      "anchor": "first accepted odometry pose at gait entry",
+      "frame": "entry odometry heading axes in XY and world Z"
     },
-    "odometry_policy_filter": {
-      "period_s": 0.02,
-      "stages": 1,
-      "cutoff_hz": 10.0,
-      "update": "one-pole digital low-pass with -3 dB cutoff",
-      "reset": "seed from the first input at gait entry"
-    }
+    "frame_observation_width": 74,
+    "history_length": 10,
+    "history_order": "oldest_to_newest",
+    "history_initialization": "repeat_first_observation",
+    "goal_from_last_frame": [
+      6,
+      9
+    ],
+    "policy_algorithm": "SuperMimic",
+    "raw_action_limit": 3.0
   },
-  "contract_sha256": "52c68f5e7fba8c69ff1140794f2bac13e23cdca91c81ff0f112e4dbf4e0e644d",
-  "onnx_sha256": "27a9b17afa8f10c4c32ef90d5d232787d201db7d8afdd3c2eb54b7559f34fc6a",
-  "onnx_reference_vs_torch_max_abs": 3.0994415283203125e-06,
-  "run": "2026-11-28_22-32-46",
+  "contract_sha256": "012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2",
+  "onnx_sha256": "88a08acbc48acbc969f26675ce550955b97affb4d7cc89862c15f3cdb39d1630",
+  "onnx_reference_vs_torch_max_abs": 2.6226043701171875e-06,
+  "run": "scratch-fall-cost-80-integrated-slip-perturbation-bank-2026-12-02_02-31-00_482492",
   "keyboard_slot": 5
 }

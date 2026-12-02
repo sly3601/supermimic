@@ -1,6 +1,6 @@
 # SYSU219 SuperMimic 真机工作区
 
-从 `sysu219_mpc_ppo/ros2_ws` 复制的 ROS 2 Humble 工作区。键盘 `3` 加载第 **7625 轮**的 SuperMimic Actor，键盘 `4` 加载同一次训练的第 **10225 轮**。两个检查点均使用 2 ms 累计滑脚计分。
+从 `sysu219_mpc_ppo/ros2_ws` 复制的 ROS 2 Humble 工作区。键盘 `3` 和 `4` 分别加载原训练的第 **7625 轮**和第 **10225 轮**。键盘 `5` 加载新训练的第 **11275 轮**，这版采用 suspend 低头 3.41° 的训练目标，已在 Isaac Sim 演示 8 台平地零速踏步。
 
 真机代码与部署模型位于本目录的 `ros2_ws`。训练代码、检查点和模型导出工具位于同级的 `supermimic_training`。
 
@@ -85,18 +85,18 @@ source install/local_setup.bash
 ros2 run keyboard_input keyboard_input
 ```
 
-按原操作逐次按 `2`，每次等姿态到位，直到进入固定站姿。站稳后按 `3` 或 `4` 选择模型，松开运动键时是零速踏步。`W/S` 前后移动，限速 ±0.30 m/s，`A/D` 转向，限幅 ±0.30 rad/s。踏步中按 `2` 回固定站姿，再选另一号进行对照。按 `1` 进入被动阻尼。
+按原操作逐次按 `2`，每次等姿态到位，直到进入固定站姿。站稳后按 `3`、`4` 或 `5` 选择模型，松开运动键时是零速踏步。`W/S` 前后移动，限速 ±0.30 m/s，`A/D` 转向，限幅 ±0.30 rad/s。踏步中按 `2` 回固定站姿，再选另一号进行对照。按 `1` 进入被动阻尼。
 
 ## 控制接口
 
 主控、InEKF 和关节目标刷新按 250 Hz 运行。Actor 每 20 ms 推理一次，使用最近 10 帧 74 维观测，入场用第一帧填满历史。每次输出 12 个关节动作值，乘 0.25 rad 后叠加名义姿态作为关节位置目标。沿用原版 0.5 秒进场过渡、目标滤波、关节 PD 和电机限幅。底层硬件读写沿用原工作区的 500 Hz 配置。真机运行只加载 Actor。
 
-模型和清单位于控制器包的 `model/`，文件名为 `pure_hybrid_gait_key3` 和 `pure_hybrid_gait_key4`，后缀为 `.onnx` 和 `.json`。启动时校验清单和模型，控制器加载日志显示 `SuperMimic` 和检查点 SHA-256。在训练机现有 Isaac Lab 环境用以下命令更新 `4` 号时，将检查点路径换成所需版本，同步 ONNX 和 JSON，然后重启控制器。
+模型和清单位于控制器包的 `model/`，文件名以 `pure_hybrid_gait_key` 加键位编号命名，后缀为 `.onnx` 和 `.json`。启动时校验清单和模型，控制器加载日志显示 `SuperMimic` 和检查点 SHA-256。在训练机现有 Isaac Lab 环境用以下命令更新 `5` 号时，将检查点路径换成所需版本，同步 ONNX 和 JSON，然后重启控制器。
 
 ```bash
 /home/yzz/.local/anaconda3/envs/isaaclab/bin/python -B \
   /home/yzz/supermimic_training/tools/export_supermimic_policy.py \
-  /home/yzz/supermimic_training/outputs/sysu219-key9/resume-fall-cost-80-integrated-slip-2026-12-01_19-35-20_136410/model_10225.pt --slot 4
+  /home/yzz/supermimic_training/outputs/sysu219-key9/scratch-fall-cost-80-integrated-slip-perturbation-bank-2026-12-02_02-31-00_482492/model_11275.pt --slot 5
 ```
 
-两个导出模型均通过模型预检和各自的 64 组 ONNX 参考推理对照。
+三个导出模型均通过模型预检和各自的 64 组 ONNX 参考推理对照。

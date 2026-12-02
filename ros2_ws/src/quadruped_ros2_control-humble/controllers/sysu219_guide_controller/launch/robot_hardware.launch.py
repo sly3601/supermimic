@@ -35,7 +35,7 @@ PURE_POLICIES = {
     'hybrid': ('pure_hybrid_gait_ppo', 'sysu219.pure_hybrid_gait74.v1', 74),
 }
 
-SUPERMIMIC_SLOTS = (3, 4)
+SUPERMIMIC_SLOTS = (3, 4, 5)
 SUPERMIMIC_ID = ('sysu219.supermimic_go2_key9_history10.v1', 740)
 SUPERMIMIC_FINGERPRINT = '012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2'
 
