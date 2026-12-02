@@ -1,6 +1,6 @@
 # SYSU219 SuperMimic 真机工作区
 
-从 `sysu219_mpc_ppo/ros2_ws` 复制的 ROS 2 Humble 工作区。键盘 `3` 和 `4` 分别加载原训练的第 **7625 轮**和第 **10225 轮**。键盘 `5` 加载新训练的第 **11275 轮**，这版采用 suspend 低头 3.41° 的训练目标，已在 Isaac Sim 演示 8 台平地零速踏步。
+从 `sysu219_mpc_ppo/ros2_ws` 复制的 ROS 2 Humble 工作区。键盘 `3` 和 `4` 分别加载原训练的第 **7625 轮**和第 **10225 轮**。键盘 `5` 加载第 **14650 轮**，这版采用 suspend 低头 3.41° 的训练目标和 −5.0 滑移权重，已通过 Isaac Sim 平地零速对照。
 
 真机代码与部署模型位于本目录的 `ros2_ws`。训练代码、检查点和模型导出工具位于同级的 `supermimic_training`。
 
@@ -96,7 +96,7 @@ ros2 run keyboard_input keyboard_input
 ```bash
 /home/yzz/.local/anaconda3/envs/isaaclab/bin/python -B \
   /home/yzz/supermimic_training/tools/export_supermimic_policy.py \
-  /home/yzz/supermimic_training/outputs/sysu219-key9/scratch-fall-cost-80-integrated-slip-perturbation-bank-2026-12-02_02-31-00_482492/model_11275.pt --slot 5
+  /home/yzz/supermimic_training/outputs/sysu219-key9/resume-fall-cost-80-integrated-slip-weight-5-perturbation-bank-2026-12-02_17-32-29_006359/model_14650.pt --slot 5
 ```
 
 三个导出模型均通过模型预检和各自的 64 组 ONNX 参考推理对照。

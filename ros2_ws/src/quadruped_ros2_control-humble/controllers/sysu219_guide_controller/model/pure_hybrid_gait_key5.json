@@ -1,6 +1,6 @@
 {
-  "checkpoint": "model_11275.pt",
-  "checkpoint_sha256": "cabfadb16b1fe41e1cf96a6b51937525db9ea2f0939bfe5e60001f62b16952d7",
+  "checkpoint": "model_14650.pt",
+  "checkpoint_sha256": "9b2d04817e5225683ccda3cfb9c0fb5d05affd4a8542159993e21f338639396e",
   "contract": {
     "id": "sysu219.supermimic_go2_key9_history10.v1",
     "observation_width": 740,
@@ -185,8 +185,8 @@
     "raw_action_limit": 3.0
   },
   "contract_sha256": "012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2",
-  "onnx_sha256": "88a08acbc48acbc969f26675ce550955b97affb4d7cc89862c15f3cdb39d1630",
-  "onnx_reference_vs_torch_max_abs": 2.6226043701171875e-06,
-  "run": "scratch-fall-cost-80-integrated-slip-perturbation-bank-2026-12-02_02-31-00_482492",
+  "onnx_sha256": "bc96efe5b8bf604075485daadf04064b72569c67c6e64c1057322fe1db5e5ba3",
+  "onnx_reference_vs_torch_max_abs": 3.5762786865234375e-06,
+  "run": "resume-fall-cost-80-integrated-slip-weight-5-perturbation-bank-2026-12-02_17-32-29_006359",
   "keyboard_slot": 5
 }
