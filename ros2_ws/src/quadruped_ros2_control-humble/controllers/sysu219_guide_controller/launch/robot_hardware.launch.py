@@ -38,6 +38,8 @@ PURE_POLICIES = {
 SUPERMIMIC_SLOTS = (3, 4, 5)
 SUPERMIMIC_ID = ('sysu219.supermimic_go2_key9_history10.v1', 740)
 SUPERMIMIC_FINGERPRINT = '012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2'
+SUPERMIMIC_HEADING_ID = ('sysu219.supermimic_go2_key9_heading_feedback.v1', 741)
+SUPERMIMIC_HEADING_FINGERPRINT = '28992f80051e9ea906aa2cc6a14e52c68be090561685f31ae33b04bd81dd51f0'
 
 
 def require_policy_artifact(model, expected_identity, accepted=None, *, keyboard_slot=None):
@@ -76,8 +78,11 @@ def require_pure_policy(model_dir, kind):
     require_policy_artifact(model_dir / f'{name}.onnx', identity, accepted)
     if kind == 'hybrid':
         for slot in SUPERMIMIC_SLOTS:
+            accepted = {SUPERMIMIC_FINGERPRINT: SUPERMIMIC_ID}
+            if slot == 5:
+                accepted[SUPERMIMIC_HEADING_FINGERPRINT] = SUPERMIMIC_HEADING_ID
             require_policy_artifact(model_dir / f'pure_hybrid_gait_key{slot}.onnx', SUPERMIMIC_ID,
-                                    {SUPERMIMIC_FINGERPRINT: SUPERMIMIC_ID}, keyboard_slot=slot)
+                                    accepted, keyboard_slot=slot)
 
 
 def after_success(process, next_process):

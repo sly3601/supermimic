@@ -1,9 +1,9 @@
 {
-  "checkpoint": "model_18700.pt",
-  "checkpoint_sha256": "1056fcb32c122de9a4ce8666ca86beea09e20a6a0ce9431b8d847844246703d2",
+  "checkpoint": "model_28400.pt",
+  "checkpoint_sha256": "d472f0466bb674ed448720b608eb2797ab47eb38d1f8d36adc8f48d844f918ab",
   "contract": {
-    "id": "sysu219.supermimic_go2_key9_history10.v1",
-    "observation_width": 740,
+    "id": "sysu219.supermimic_go2_key9_heading_feedback.v1",
+    "observation_width": 741,
     "actor_joint_order": [
       "FL_hip_joint",
       "FR_hip_joint",
@@ -182,11 +182,17 @@
       9
     ],
     "policy_algorithm": "SuperMimic",
-    "raw_action_limit": 3.0
+    "raw_action_limit": 3.0,
+    "heading_error": {
+      "index": 740,
+      "units": "rad",
+      "sign": "target_minus_current_wrapped",
+      "active_when": "zero_yaw_rate_command"
+    }
   },
-  "contract_sha256": "012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2",
-  "onnx_sha256": "77d84e01ea805c5ef7a5c8688227d9daa2a74080ee7346d94dfe2a13fb9c67b1",
-  "onnx_reference_vs_torch_max_abs": 4.0531158447265625e-06,
-  "run": "resume-fall-cost-80-integrated-slip-weight-5-stance-slide-x10-touchdown-2-low-friction-perturbation-bank-2026-12-02_23-13-33_327990",
+  "contract_sha256": "28992f80051e9ea906aa2cc6a14e52c68be090561685f31ae33b04bd81dd51f0",
+  "onnx_sha256": "d32f457a1cc848ca60866b22ad53d1d2621f79cf08e1ce6a8311cb8080a6d3a0",
+  "onnx_reference_vs_torch_max_abs": 1.2993812561035156e-05,
+  "run": "resume-fall-cost-80-integrated-slip-weight-5-stance-slide-x10-touchdown-2-low-friction-perturbation-bank-heading-feedback-2026-12-03_03-46-08_708059",
   "keyboard_slot": 5
 }

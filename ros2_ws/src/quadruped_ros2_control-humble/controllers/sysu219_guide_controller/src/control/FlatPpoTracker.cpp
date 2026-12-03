@@ -53,6 +53,8 @@ constexpr char kHybridGaitContract[] = "ef3bfbb7be7b1350eca8b7ef3211e9070947c663
 constexpr char kDiagonalHybridGaitContract[] = "3320576f27f15e63d83b01b13b0f743e3f9c46b4e626a0e8adff40fc345c6d48";
 constexpr char kSuperMimicContractId[] = "sysu219.supermimic_go2_key9_history10.v1";
 constexpr char kSuperMimicContract[] = "012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2";
+constexpr char kSuperMimicHeadingContractId[] = "sysu219.supermimic_go2_key9_heading_feedback.v1";
+constexpr char kSuperMimicHeadingContract[] = "28992f80051e9ea906aa2cc6a14e52c68be090561685f31ae33b04bd81dd51f0";
 constexpr std::array kSuperMimicSlots{
     std::pair{"pure_hybrid_gait_key3.onnx", "3"},
     std::pair{"pure_hybrid_gait_key4.onnx", "4"},
@@ -81,6 +83,7 @@ constexpr std::size_t kLocalGaitWidth = kProprioceptionWidth + 26;
 constexpr std::size_t kHybridPositionWidth = kLocalGaitWidth + 3;
 constexpr std::size_t kSuperMimicHistoryLength = 10;
 constexpr std::size_t kSuperMimicInputWidth = kHybridPositionWidth * kSuperMimicHistoryLength;
+constexpr std::size_t kSuperMimicHeadingInputWidth = kSuperMimicInputWidth + 1;
 constexpr std::size_t kHybridVelocityOnlyWidth = kLocalGaitWidth + 3;
 constexpr std::size_t kHybridFixedstandPitchWidth = kHybridVelocityOnlyWidth + 1;
 constexpr std::size_t kHybridFixedstandCycleMotionWidth = kHybridFixedstandPitchWidth + 4;
@@ -420,7 +423,7 @@ struct FlatPpoTracker::Impl {
     SmoothGaitReference smoothReference;
     LocalGaitReference localReference;
     std::array<float, kHybridFixedstandCycleMotionWidth> obs{};
-    std::array<float, kSuperMimicInputWidth> actorHistory{};
+    std::array<float, kSuperMimicHeadingInputWidth> actorInput{};
     std::array<float, 12> raw{};
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "sysu219_mpc_ppo"};
     Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
@@ -428,6 +431,9 @@ struct FlatPpoTracker::Impl {
     Ort::Value input{nullptr}, output{nullptr};
     bool started = false, fault = false, inferred = false;
     bool supermimic = false;
+    bool supermimic_heading_feedback = false;
+    bool superMimicWasTurning = false, superMimicWasMoving = false;
+    double superMimicHeadingAnchor = 0.;
     bool equal_hybrid_phases = false, hybrid_velocity = false, hybrid_filtered_odometry = false;
     bool hybrid_xy_hold = false, hybrid_velocity_only = false, hybrid_fixedstand_pitch = false;
     bool hybrid_fixedstand_cycle_motion = false;
@@ -491,9 +497,11 @@ struct FlatPpoTracker::Impl {
         const auto slot = std::find_if(kSuperMimicSlots.begin(), kSuperMimicSlots.end(),
                                        [&modelName](const auto& entry) { return modelName == entry.first; });
         const bool isSuperMimicSlot = slot != kSuperMimicSlots.end();
-        supermimic = mode == Mode::HybridGait && contract == kSuperMimicContractId;
+        supermimic_heading_feedback = mode == Mode::HybridGait && contract == kSuperMimicHeadingContractId;
+        supermimic = mode == Mode::HybridGait && (contract == kSuperMimicContractId || supermimic_heading_feedback);
         if (supermimic != isSuperMimicSlot ||
-            (isSuperMimicSlot && metadata(meta, "sysu219.keyboard_slot") != slot->second))
+            (isSuperMimicSlot && (metadata(meta, "sysu219.keyboard_slot") != slot->second ||
+                                 (supermimic_heading_feedback && std::strcmp(slot->second, "5") != 0))))
             throw std::runtime_error("SYSU219 SuperMimic policy does not match its keyboard slot");
         hybrid_velocity = mode == Mode::HybridGait && contract == kHybridVelocityGaitId;
         hybrid_fixedstand_cycle_motion = mode == Mode::HybridGait && contract == kHybridFixedstandCycleMotionId;
@@ -521,8 +529,8 @@ struct FlatPpoTracker::Impl {
             policy.fingerprint = kHybridVelocityGaitContract;
             policy.width = kHybridVelocityWidth;
         } else if (supermimic) {
-            policy.id = kSuperMimicContractId;
-            policy.fingerprint = kSuperMimicContract;
+            policy.id = supermimic_heading_feedback ? kSuperMimicHeadingContractId : kSuperMimicContractId;
+            policy.fingerprint = supermimic_heading_feedback ? kSuperMimicHeadingContract : kSuperMimicContract;
             policy.width = kHybridPositionWidth;
         }
         const auto diagonal_fingerprint = (hybrid_filtered_odometry || hybrid_velocity_only || supermimic)
@@ -558,16 +566,19 @@ struct FlatPpoTracker::Impl {
                         modelName.c_str(), hold.kp, hold.kd, hold.positionDeadband, hold.trimLimit,
                         hold.positionCutoffHz, hold.velocityCutoffHz, hold.trimSlew);
         }
-        const auto inputWidth = supermimic ? static_cast<int64_t>(actorHistory.size()) : policy.width;
+        const auto inputWidth = supermimic
+            ? static_cast<int64_t>(supermimic_heading_feedback ? kSuperMimicHeadingInputWidth : kSuperMimicInputWidth)
+            : policy.width;
         checkTensor(session->GetInputTypeInfo(0), inputWidth);
         const std::array<int64_t, 2> inShape{1, inputWidth}, outShape{1, 12};
-        input = Ort::Value::CreateTensor<float>(memory, supermimic ? actorHistory.data() : obs.data(),
+        input = Ort::Value::CreateTensor<float>(memory, supermimic ? actorInput.data() : obs.data(),
                                                 static_cast<std::size_t>(inputWidth), inShape.data(), 2);
         output = Ort::Value::CreateTensor<float>(memory, raw.data(), raw.size(), outShape.data(), 2);
         infer();  // Initialize the execution path before entering TROTTING.
         raw.fill(0.f);
         RCLCPP_INFO(io.node->get_logger(), "%s loaded %s, checkpoint %s",
-                    supermimic ? "SuperMimic" : "PPO", path.c_str(), sha.c_str());
+                    supermimic_heading_feedback ? "SuperMimic with heading feedback" : supermimic ? "SuperMimic" : "PPO",
+                    path.c_str(), sha.c_str());
     }
 
     void infer() {
@@ -583,12 +594,24 @@ struct FlatPpoTracker::Impl {
     void captureActorHistory() {
         if (!started) {
             for (std::size_t frame = 0; frame < kSuperMimicHistoryLength; ++frame)
-                std::copy_n(obs.data(), kHybridPositionWidth, actorHistory.data() + frame * kHybridPositionWidth);
+                std::copy_n(obs.data(), kHybridPositionWidth, actorInput.data() + frame * kHybridPositionWidth);
             return;
         }
-        const auto retained = actorHistory.size() - kHybridPositionWidth;
-        std::memmove(actorHistory.data(), actorHistory.data() + kHybridPositionWidth, retained * sizeof(float));
-        std::copy_n(obs.data(), kHybridPositionWidth, actorHistory.data() + retained);
+        constexpr auto retained = kSuperMimicInputWidth - kHybridPositionWidth;
+        std::memmove(actorInput.data(), actorInput.data() + kHybridPositionWidth, retained * sizeof(float));
+        std::copy_n(obs.data(), kHybridPositionWidth, actorInput.data() + retained);
+    }
+
+    void captureActorHeading(double yaw, const Eigen::Vector3d& command) {
+        const bool turning = command.z() != 0.;
+        const bool moving = (command.array() != 0.).any();
+        // The native Key9 anchor latches at entry, when a turn ends, or when motion stops.
+        if (!started || (superMimicWasTurning && !turning) || (superMimicWasMoving && !moving))
+            superMimicHeadingAnchor = yaw;
+        superMimicWasTurning = turning;
+        superMimicWasMoving = moving;
+        actorInput[kSuperMimicInputWidth] = turning
+            ? 0.f : static_cast<float>(std::remainder(superMimicHeadingAnchor - yaw, kTwoPi));
     }
 
     double lateralSpeedLimit() const {
@@ -819,6 +842,7 @@ struct FlatPpoTracker::Impl {
         for (int64_t i = 0; i < policy.width; ++i) checked(obs[i]);
         if (inferenceDue) {
             if (supermimic) captureActorHistory();
+            if (supermimic_heading_feedback) captureActorHeading(hybrid->yaw, bounded);
             infer();
             inferred = true;
             sinceInference = std::max(0., sinceInference - kPeriod * std::floor((sinceInference + 1.e-12) / kPeriod));
@@ -923,7 +947,9 @@ void FlatPpoTracker::reset() {
     impl_->standingCycleMotion.reset();
     impl_->planarHold.reset();
     impl_->raw.fill(0.f);
-    impl_->actorHistory.fill(0.f);
+    impl_->actorInput.fill(0.f);
+    impl_->superMimicHeadingAnchor = 0.;
+    impl_->superMimicWasTurning = impl_->superMimicWasMoving = false;
 }
 
 bool FlatPpoTracker::step(double dt, const Eigen::Vector3d& velocity, const Eigen::Vector3d& cmd,
