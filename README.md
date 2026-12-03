@@ -1,6 +1,6 @@
 # SYSU219 SuperMimic 真机工作区
 
-从 `sysu219_mpc_ppo/ros2_ws` 复制的 ROS 2 Humble 工作区。键盘 `3` 和 `4` 分别加载原训练的第 **7625 轮**和第 **10225 轮**。键盘 `5` 加载带航向误差反馈的第 **28400 轮**。这版采用 suspend 低头 3.41° 的训练目标，支撑相 20%–80% 的滑移惩罚为原权重 −5.0 的 10 倍，软着陆权重为 2.0，训练时四分之一的环境使用低摩擦平地。
+从 `sysu219_mpc_ppo/ros2_ws` 复制的 ROS 2 Humble 工作区。键盘 `3` 和 `4` 分别加载原训练的第 **7625 轮**和第 **10225 轮**。键盘 `5` 加载带航向误差反馈的第 **30275 轮**，训练时以 250 Hz 采样评价机身平稳性。这版采用 suspend 低头 3.41° 的训练目标，支撑相 20%–80% 的滑移惩罚为原权重 −5.0 的 10 倍，软着陆权重为 2.0，训练时四分之一的环境使用低摩擦平地。
 
 真机代码与部署模型位于本目录的 `ros2_ws`。训练代码、检查点和模型导出工具位于同级的 `supermimic_training`。
 
@@ -101,7 +101,7 @@ ros2 run keyboard_input keyboard_input
 ```bash
 /home/yzz/.local/anaconda3/envs/isaaclab/bin/python -B \
   /home/yzz/supermimic_training/tools/export_supermimic_policy.py \
-  /home/yzz/supermimic_training/outputs/sysu219-key9/resume-fall-cost-80-integrated-slip-weight-5-stance-slide-x10-touchdown-2-low-friction-perturbation-bank-heading-feedback-2026-12-03_03-46-08_708059/model_28400.pt --slot 5
+  /home/yzz/supermimic_training/outputs/sysu219-key9/resume-fall-cost-80-integrated-slip-weight-5-stance-slide-x10-touchdown-2-low-friction-perturbation-bank-heading-feedback-body-stability-250hz-2026-12-03_13-05-06_815023/model_30275.pt --slot 5
 ```
 
 三个导出模型均通过模型预检和各自的 64 组 ONNX 参考推理对照。
