@@ -1,6 +1,6 @@
 {
-  "checkpoint": "model_32500.pt",
-  "checkpoint_sha256": "19c9ef5f1b6067c83e6f690a1fd89a6e25ab60ae3d4ca373f341e2c0ef17b495",
+  "checkpoint": "model_46775.pt",
+  "checkpoint_sha256": "76c2779f346cf3831c3ffbd0b5511809371e47f03633f1daf66d239706274939",
   "contract": {
     "id": "sysu219.supermimic_go2_key9_heading_feedback.v1",
     "observation_width": 741,
@@ -191,8 +191,8 @@
     }
   },
   "contract_sha256": "28992f80051e9ea906aa2cc6a14e52c68be090561685f31ae33b04bd81dd51f0",
-  "onnx_sha256": "52421d97b4fec5c7dcd10ac7f1a7cea393f56069d25ae9a7b76436aac2c95483",
-  "onnx_reference_vs_torch_max_abs": 2.1457672119140625e-06,
-  "run": "resume-fall-cost-80-integrated-slip-weight-5-stance-slide-x10-touchdown-2-low-friction-perturbation-bank-heading-feedback-body-stability-250hz-2026-12-03_13-05-06_815023",
+  "onnx_sha256": "c2bc1010c5b65ea42e7890c4a7e0653e368a35b34cd9f416ff796be3c70d6e11",
+  "onnx_reference_vs_torch_max_abs": 9.298324584960938e-06,
+  "run": "resume-landing-body-zero-drift-fall-cost-80-integrated-slip-weight-5-stance-slide-x10-touchdown-2-low-friction-perturbation-bank-heading-feedback-body-stability-250hz-command-delay-2ms-2026-12-03_23-29-36_864577",
   "keyboard_slot": 5
 }
