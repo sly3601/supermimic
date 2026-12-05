@@ -1,6 +1,6 @@
 {
-  "checkpoint": "model_48400.pt",
-  "checkpoint_sha256": "60082b9c59b43c56cc702a5cb8cde891a6ab68e9dec28b2662d914d74f41f779",
+  "checkpoint": "model_18775.pt",
+  "checkpoint_sha256": "1871345444838a790b3545d4f8ce7e96652d31f970e3d2927d244fc8021a022e",
   "contract": {
     "id": "sysu219.supermimic_go2_key9_heading_feedback.v1",
     "observation_width": 741,
@@ -191,8 +191,8 @@
     }
   },
   "contract_sha256": "28992f80051e9ea906aa2cc6a14e52c68be090561685f31ae33b04bd81dd51f0",
-  "onnx_sha256": "352c3cb99a03969a1fec30318eb6d80e062a3e8bdf24d7fa8392c6e3f23ddaa1",
-  "onnx_reference_vs_torch_max_abs": 3.2186508178710938e-06,
-  "run": "resume-landing-body-zero-drift-fall-cost-80-integrated-slip-weight-5-stance-slide-x10-touchdown-2-low-friction-perturbation-bank-heading-feedback-body-stability-250hz-command-delay-2ms-no-position-2026-12-04_13-10-45_387370",
+  "onnx_sha256": "9e2ed50189419a322268e6887182759b16251f7d9f4f7093ec68c6cf95912f4b",
+  "onnx_reference_vs_torch_max_abs": 1.2695789337158203e-05,
+  "run": "resume-fall-cost-80-integrated-slip-stance-slide-x4-clearance-2-stance-contact-1-stance-gated-swing-drive-transient-1.5-zero-support-touchdown-xy-guard-xy-16-touch-v-1-heading-feedback-no-position-recontact-calibrated-2026-12-05_00-23-44_868481",
   "keyboard_slot": 5
 }
