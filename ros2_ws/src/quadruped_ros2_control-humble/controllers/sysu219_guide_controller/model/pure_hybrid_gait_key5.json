@@ -1,6 +1,6 @@
 {
-  "checkpoint": "model_18775.pt",
-  "checkpoint_sha256": "1871345444838a790b3545d4f8ce7e96652d31f970e3d2927d244fc8021a022e",
+  "checkpoint": "model_9750.pt",
+  "checkpoint_sha256": "5ba234cf07b4f62d87af4d171ed300b6085e227ac009a8c43eda1e88de0d7f12",
   "contract": {
     "id": "sysu219.supermimic_go2_key9_heading_feedback.v1",
     "observation_width": 741,
@@ -191,8 +191,8 @@
     }
   },
   "contract_sha256": "28992f80051e9ea906aa2cc6a14e52c68be090561685f31ae33b04bd81dd51f0",
-  "onnx_sha256": "9e2ed50189419a322268e6887182759b16251f7d9f4f7093ec68c6cf95912f4b",
-  "onnx_reference_vs_torch_max_abs": 1.2695789337158203e-05,
-  "run": "resume-fall-cost-80-integrated-slip-stance-slide-x4-clearance-2-stance-contact-1-stance-gated-swing-drive-transient-1.5-zero-support-touchdown-xy-guard-xy-16-touch-v-1-heading-feedback-no-position-recontact-calibrated-2026-12-05_00-23-44_868481",
+  "onnx_sha256": "0fd883b043bb9c060d37d5d9f7c560da35be92834747e2ce7d47f4bce56eee71",
+  "onnx_reference_vs_torch_max_abs": 3.814697265625e-06,
+  "run": "sim2real-warm-start-fall-cost-80-integrated-slip-stance-slide-x4-clearance-2-stance-contact-1-stance-gated-swing-drive-transient-1.5-zero-support-touchdown-xy-guard-xy-16-touch-v-1-heading-feedback-no-position-2026-12-05_22-35-10_981210",
   "keyboard_slot": 5
 }
