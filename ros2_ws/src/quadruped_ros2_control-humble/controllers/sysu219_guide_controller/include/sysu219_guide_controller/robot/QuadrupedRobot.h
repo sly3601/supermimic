@@ -56,6 +56,7 @@ public:
      * @return Jacobian matrix
      */
     [[nodiscard]] KDL::Jacobian getJacobian(int index) const;
+    bool getJacobian(int index, KDL::Jacobian& jacobian) const;
 
     /**
      * Calculate the torque based on joint positions, joint velocities and external force

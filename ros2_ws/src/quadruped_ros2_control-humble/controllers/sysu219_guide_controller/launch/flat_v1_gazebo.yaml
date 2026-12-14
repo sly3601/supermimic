@@ -1,0 +1,6 @@
+sysu219_guide_controller:
+  ros__parameters:
+    use_sim_time: true
+    attitude_trim_gazebo: true
+    attitude_trim:
+      hardware_enabled: false

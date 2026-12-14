@@ -134,6 +134,10 @@ KDL::Jacobian QuadrupedRobot::getJacobian(const int index) const {// 这一定�
     return robot_legs_[index]->calcJaco(current_joint_pos_[index]);
 }
 
+bool QuadrupedRobot::getJacobian(int index, KDL::Jacobian& jacobian) const {
+    return robot_legs_[index]->calcJaco(current_joint_pos_[index], jacobian);
+}
+
 KDL::JntArray QuadrupedRobot::getTorque(
     const Vec3 &force, const int index) const {
     return robot_legs_[index]->calcTorque(current_joint_pos_[index], force);

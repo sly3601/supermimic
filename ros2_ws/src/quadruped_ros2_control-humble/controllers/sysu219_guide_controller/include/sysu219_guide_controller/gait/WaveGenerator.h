@@ -24,6 +24,8 @@ public:
     static constexpr double kLegacyTrotStanceRatio = 2.0 / 3.0;
     static constexpr double kDiagonalTrotPeriod = 0.650;
     static constexpr double kDiagonalTrotStanceRatio = 0.5;
+    static constexpr double kLevelDiagonalTrotPeriod = 0.990;
+    static constexpr double kLevelDiagonalTrotStanceRatio = 0.660 / kLevelDiagonalTrotPeriod;
 
     struct TrotSample {
         double cycle;

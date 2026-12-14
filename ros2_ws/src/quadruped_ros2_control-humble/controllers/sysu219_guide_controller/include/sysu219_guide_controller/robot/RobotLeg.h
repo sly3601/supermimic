@@ -40,6 +40,7 @@ public:
      * @return jacobian matrix
      */
     [[nodiscard]] KDL::Jacobian calcJaco(const KDL::JntArray &joint_positions) const;
+    bool calcJaco(const KDL::JntArray& joint_positions, KDL::Jacobian& jacobian) const;
 
     /**
      * Calculate the torque based on joint positions and end force

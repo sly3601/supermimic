@@ -70,6 +70,10 @@ class FloatingBaseModel {
   // URDF解析和缓存分配只在构造时进行，update正常路径不分配堆内存。
   void update(WbcInput& input, Mat18& M, Vec18& C);
 
+  // Whole-body mass center, relative to the base origin in base coordinates.
+  // Joint order is FR, FL, RR, RL, with hip/thigh/calf for each leg.
+  bool centerOfMassBody(const Vec12& joints, Vec3& center);
+
  private:
   struct JointDynamics {
     double B = 0.0;   // 黏性摩擦，N*m*s/rad，来自joint/dynamics/@damping。

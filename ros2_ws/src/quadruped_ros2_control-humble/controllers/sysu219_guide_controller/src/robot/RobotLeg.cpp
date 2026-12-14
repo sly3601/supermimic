@@ -35,6 +35,10 @@ KDL::Jacobian RobotLeg::calcJaco(const KDL::JntArray &joint_positions) const { /
     return jacobian;
 }
 
+bool RobotLeg::calcJaco(const KDL::JntArray& joint_positions, KDL::Jacobian& jacobian) const {
+    return jac_solver_->JntToJac(joint_positions, jacobian) >= 0;
+}
+
 KDL::JntArray RobotLeg::calcTorque(const KDL::JntArray &joint_positions, const Vec3 &force) const {
     const Eigen::Matrix<double, 3, Eigen::Dynamic> jacobian = calcJaco(joint_positions).data.topRows(3);
     Eigen::VectorXd torque_eigen = jacobian.transpose() * force;

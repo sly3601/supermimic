@@ -1,8 +1,20 @@
 # SYSU219 SuperMimic 真机工作区
 
-从 `sysu219_mpc_ppo/ros2_ws` 复制的 ROS 2 Humble 工作区。键盘 `3` 和 `4` 分别加载原训练的第 **7625 轮**和第 **10225 轮**。键盘 `5` 加载带航向误差反馈的第 **46775 轮**。该 Actor 在固定 2 ms 仿真指令延迟、250 Hz 机身逐拍计分的 9 号平地任务中训练。这版采用 suspend 低头 3.41° 的训练目标，支撑相 20%–80% 的滑移惩罚为原权重 −5.0 的 10 倍，软着陆权重为 2.0，训练时四分之一的环境使用低摩擦平地。
+**数字键 5** 对应 SuperMimic 平地 V1，第 13450 轮。启动时指定 `policy:=flat_v1`，固定站立后按 `5`。控制器采用十帧观测和成品 PPO 3 号的上层控制接口，模型权重来自 SuperMimic。停止指令下收步站定。缺少模型或接口不匹配时拒绝启动。
 
-真机代码与部署模型位于本目录的 `ros2_ws`。训练代码、检查点和模型导出工具位于同级的 `supermimic_training`。
+`policy:=hybrid` 使用原有站姿和步态时钟，保留 3 号（第 7625 轮）、4 号（第 10225 轮）和原有 6、7、9 号。此模式不再加载 5 号。原 5 号第 9750 轮的 741 维输入与平地 V1 不兼容。
+
+## 导出 V1
+
+在训练工作区运行，替换示例路径。检查点旁要保留同一轮训练的 `config.json`，且策略已实际更新。5 号只接受 `sysu219.supermimic_flat76_history10.v1`。旧单帧 V1、旧 9 号、仅世界模型预热的检查点以及 PPO 模型均不能导入 5 号。
+
+```bash
+cd /home/yzz/supermimic_training
+/home/yzz/.local/anaconda3/envs/isaaclab/bin/python -B tools/export_supermimic_policy.py \
+  /实际路径/model_轮号.pt --slot 5
+```
+
+导出工具会在本工作区控制器包的 `model/` 中生成 `pure_hybrid_gait_key5.onnx` 和 `pure_hybrid_gait_key5.json`。首次添加文件要重新构建并检查安装目录中的模型与清单成对更新。启动前校验编号、接口摘要、模型与清单是否相符，控制器再校验 ONNX 元数据、名称和维度。5 号的输入为 `obs[1,760]`，输出为 `actions[1,12]`，均为 float32。
 
 ## 编译
 
@@ -43,65 +55,49 @@ colcon build \
   --cmake-args -DCMAKE_BUILD_TYPE=Release
 ```
 
-### 已构建工作区的增量更新
+## 启动
 
-如果这个工作区已经完成完整构建，更新控制器、描述包或键盘代码后，在仓库根目录执行增量构建。
+在实际编译目录打开新终端执行 `source install/setup.bash`。先验证仿真。以下两种启动方式二选一，键盘节点在另一个终端加载同一环境后运行。
 
-```bash
-MAKEFLAGS="-j1 -l1" CMAKE_BUILD_PARALLEL_LEVEL=1 \
-colcon build --executor sequential \
-  --base-paths ros2_ws/src \
-  --packages-select sysu219_guide_controller sysu219_description keyboard_input \
-  --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
-```
+| 用途 | 命令 |
+|---|---|
+| Gazebo | `ros2 launch sysu219_guide_controller gazebo.launch.py policy:=flat_v1` |
+| 真机 | `ros2 launch sysu219_guide_controller robot_hardware.launch.py policy:=flat_v1` |
+| 键盘 | `ros2 run keyboard_input keyboard_input` |
 
-## 真机启动
+- 每次等姿态到位再按 `2`，依次全趴、半趴、固定站立。站稳后按 `5`。
+- `W/S` 前后，`Z/C` 左右，`A/D` 转向。可以组合，平移合速度上限 0.15 m/s，转向上限 0.30 rad/s。
+- 空格清零运动请求。收步后站定，`2` 返回固定站立，`8` 半趴后全趴，`1` 被动阻尼。
+- 回到旧模型时用 `policy:=hybrid` 单独启动，固定站立后按原键位。旧 3、4 号保留零速踏步和历史帧输入。
 
-构建完成后，在加载本工作区的终端启动真机控制器。
+## 成品 PPO 3 号与 SuperMimic 5 号的对应关系
 
-```bash
-cd /home/yzz/supermimic
-source /opt/ros/humble/setup.bash
-source install/local_setup.bash
-ros2 launch sysu219_guide_controller robot_hardware.launch.py policy:=hybrid rviz:=true
-```
+下表描述配置和源码执行路径。验收结果只属于 PPO 3 号。
 
-## Gazebo 仿真
+对照时需区分两套姿态微调计算。本机 Isaac 复验中，原生 PPO 和 SuperMimic 训练环境的额外姿态力矩均为零，记录见[训练端足端行核查](../supermimic_training/V1_PPO_环境对照.md#成品训练端的姿态微调问题)。ROS 2 沿用 PPO 3 号自己的雅可比与承重判断。V1 检查每个原始动作是否为有限值且落在 [−3, 3] 内，拒绝越界动作。换算为关节目标后执行原有关节限位、转速与力矩保护。
 
-使用已有的 Gazebo Classic、`gazebo_ros` 和 `gazebo_ros2_control`。在独立终端加载本工作区并启动仿真。
+| 环节 | 5 号的实现及启用条件 |
+|---|---|
+| 模型 | 只加载独立 SuperMimic Actor。共用原有 `FlatPpoTracker` 执行器，真机不加载世界模型、Critic 或 PPO 权重。 |
+| 每帧 76 维 | 依次为三轴角速度、重力方向、三轴运动指令、12 个关节相对位置、12 个关节速度、12 个上次动作、26 个步态参考、3 个 InEKF 速度、目标俯仰和航向误差。无 XYZ 位置或原始加速度。 |
+| 十帧历史 | 每次进入行走时用首帧填满十帧。之后每 20 ms 移除最旧一帧，追加当前帧，按从旧到新排列为 760 维。策略从最新帧取三轴指令。航向误差已包含在每一帧内。 |
+| 速度和航向 | 主里程计沿用 InEKF。真机按已有 IMU 与关节反馈序号识别新帧，最短修正间隔 4 ms。策略每 20 ms 在当前航向坐标取 XY 速度和世界 Z 速度，按 10 Hz 低通。入场后锁定 IMU 航向，随后积分整形后的转向指令，回传最短角差。 |
+| 站姿与步态 | 使用 3 号水平固定站姿，横滚、俯仰目标均为 0°。左前与右后同相，右前与左后同相。周期 0.99 s，支撑 0.66 s，摆动 0.33 s，摆线抬高 7 cm。按下一次策略更新预览触地，未获准抬脚时保持支撑。 |
+| 起停与落脚 | 平移、转向分别按 0.50 m/s² 和 0.75 rad/s² 限制变化。按关节几何计算整机质心前后位置，对名义落点作不超过 35 mm 的平滑补偿。零指令先完成已有摆动，若尚未收回名义姿势，允许在 1.5 s 内按条件补至多两次半高纠偏摆动。 |
+| 关节目标 | 50 Hz 输出按髋、大腿、小腿分组，每组顺序为 FL、FR、RL、RR，乘 0.25 rad 后叠加水平站姿，关节限位、0.5 s 入场过渡、250 Hz 两级目标滤波和力矩限幅沿用成品接口。 |
+| 关节增益 | 5 号行走使用 3 号实际生效的全腿 Kp 260、Kd 4.6。原 PPO 清单中的 3.8 在其代码里按模型指纹覆盖，5 号的清单直接记录 4.6。固定站立仍为 260/3.8，承重腿不额外增加 Kp。 |
+| 三轴姿态微调 | 在 `launch/flat_v1.yaml` 固定成品的角度增益 12、12、4 和角速度增益 18.5、18.5、10.5。进场 0.5 s 后，250 Hz 控制器只给计划支撑且观测确认承重的脚分配补偿，限制力矩、变化率及 PD 与前馈合量。沿用单关节额外前馈 20.5 N·m 上限。 |
+| 承重判断 | 真机使用原有电机反馈和雅可比估计支撑。该估计只参与微调，不替代主里程计。Gazebo 还须有接触插件确认。观测无效、支持不足、计算超过 600 µs 或退出行走时清零额外前馈。 |
+| 检查生效 | 真机启动日志的 `[INEKF_FRESH]` 显示序号来源，缺少信号时会报告回退。切入 5 号后第一次写入非零姿态补偿时输出 `[SuperMimic V1] 首帧非零姿态补偿`。单看模型加载成功不能证明微调已经生效。 |
 
-```bash
-cd /home/yzz/supermimic
-source /opt/ros/humble/setup.bash
-source install/local_setup.bash
-ros2 launch sysu219_guide_controller gazebo.launch.py policy:=hybrid
-```
+### 运动指令与训练的区别
 
-## 键盘操作
+- 5 号沿用成品 3 号的两档输入。带按键标记的 `/trotting_motion_input` 平移合速度上限为 0.15 m/s，未带标记的外部发布者为 0.20 m/s。两者都将前后、横移合成向量，超限时等比例缩小，保留方向。转向独立限幅到 ±0.30 rad/s。键盘两轴同时按满时，每个方向约 0.106 m/s。导出清单中的 0.15 m/s 描述键盘演示范围。
+- 训练时局部足端参考按 0.18 s 时间常数平滑速度指令。ROS 2 沿用 PPO 真机做法，每 20 ms 先按上述加速度限制更新指令，更新结果直接交给足端规划，避免叠加第二层指令滤波。两端的起停瞬态会有差异。InEKF 速度的 10 Hz 滤波和关节目标滤波是独立环节，均保留。
 
-真机和 Gazebo 共用键盘节点。在另一个终端执行。
+### 保留的差异与边界
 
-```bash
-cd /home/yzz/supermimic
-source /opt/ros/humble/setup.bash
-source install/local_setup.bash
-ros2 run keyboard_input keyboard_input
-```
-
-按原操作逐次按 `2`，每次等姿态到位，直到进入固定站姿。站稳后按 `3`、`4` 或 `5` 选择模型，松开运动键时是零速踏步。`W/S` 前后移动，限速 ±0.30 m/s，`A/D` 转向，限幅 ±0.30 rad/s。踏步中按 `2` 回固定站姿，再选另一号进行对照。按 `1` 进入被动阻尼。
-
-## 控制接口
-
-主控、InEKF 和关节目标刷新按 250 Hz 运行。Actor 每 20 ms 推理一次，使用最近 10 帧 74 维观测，入场用第一帧填满历史。每次输出 12 个关节动作值，乘 0.25 rad 后叠加名义姿态作为关节位置目标。沿用原版 0.5 秒进场过渡、目标滤波、关节 PD 和电机限幅。底层硬件读写沿用原工作区的 500 Hz 配置。真机运行只加载 Actor。
-
-5 号在历史观测后追加一项当前航向误差。误差是目标航向减估计航向所得的最短有符号角，以弧度表示。进入 5 号、结束转向或将运动指令归零时，控制器把当时的航向设为目标。执行转向指令期间，航向误差输入为零。
-
-模型和清单位于控制器包的 `model/`，文件名以 `pure_hybrid_gait_key` 加键位编号命名，后缀为 `.onnx` 和 `.json`。启动时校验清单和模型，控制器加载日志显示 `SuperMimic` 和检查点 SHA-256。在训练机现有 Isaac Lab 环境用以下命令更新 `5` 号时，将检查点路径换成所需版本，同步 ONNX 和 JSON，然后重启控制器。
-
-```bash
-/home/yzz/.local/anaconda3/envs/isaaclab/bin/python -B \
-  /home/yzz/supermimic_training/tools/export_supermimic_policy.py \
-  /home/yzz/supermimic_training/outputs/sysu219-key9/resume-landing-body-zero-drift-fall-cost-80-integrated-slip-weight-5-stance-slide-x10-touchdown-2-low-friction-perturbation-bank-heading-feedback-body-stability-250hz-command-delay-2ms-2026-12-03_23-29-36_864577/model_46775.pt --slot 5
-```
-
-三个导出模型均通过模型预检和各自的 64 组 ONNX 参考推理对照。
+- 5 号只提供成品 3 号的行走路径。9 号位置速度 PD、额外支撑增益、历史速度估计器和在线 MPC/WBC 均不参与 5 号的控制。
+- 姿态微调采用成品默认值，参数在启动时读取。PPO 的在线调参窗、打分窗、单点悬挂试验、其他对照策略与采集工具不属于这条行走控制链，未新增到 5 号。
+- V1 的 Gazebo 场景 `launch/flat_v1.world` 与成品 PPO 的 `slippery_ground.world` 逐字节相同，地面双向摩擦系数均为 0.35。姿态补偿分配使用 0.28。旧模式仍用原有的 0.45 地面。
+- 只在上层读取已有传感接口并生成关节目标、PD 增益与微调前馈。硬件驱动、串口、MIT 编码、电机零偏、物理参数、关节保护与 500 Hz 硬件读写均沿用本工作区。

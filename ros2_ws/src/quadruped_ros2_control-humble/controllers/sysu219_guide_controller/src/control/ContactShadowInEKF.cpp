@@ -74,6 +74,7 @@ public:
         state_.fill(Unknown); reason_.fill(Reset); flags_.fill(0);
         pending_s_.fill(0.0); lift_pending_s_.fill(0.0); changes_.fill(0); transitions_.fill(0);
         contact_.fill(0); raw_fz_.fill(kNaN); fz_.fill(kNaN); rcond_.fill(kNaN);
+        force_body_N_.fill({}); support_confirmed_.fill(0);
         relative_z_.fill(kNaN); relative_vz_.fill(kNaN);
         residual_.setZero(); last_publish_s_ = last_flush_s_ = -1.0;
         if (csv_.is_open()) csv_.close();
@@ -83,6 +84,7 @@ public:
     void update(const Sample& s, std::array<int, 4>& contact, std::array<double, 4>& phase) override {
         contact.fill(0); phase.fill(0.5); flags_.fill(0); contact_.fill(0);
         raw_fz_.fill(kNaN); fz_.fill(kNaN); rcond_.fill(kNaN);
+        force_body_N_.fill({}); support_confirmed_.fill(0);
         relative_z_.fill(kNaN); relative_vz_.fill(kNaN);
         if (!model_ || !s.q.allFinite() || !s.qd.allFinite() || !s.tau.allFinite() ||
             !s.R_OB.allFinite() || !s.gyro.allFinite() || !s.velocity.allFinite() ||
@@ -141,7 +143,13 @@ public:
                 raw_fz_[leg] = raw.z(); fz_[leg] = force.z();
                 if (force.allFinite() && residual_.segment<3>(j).allFinite() &&
                     std::isfinite(mass) && mass > 0.0 && force.norm() < 3.0 * mass * 9.81 &&
-                    observer_age_ >= kSettle) flags_[leg] |= 1;
+                    observer_age_ >= kSettle) {
+                    flags_[leg] |= 1;
+                    if (settings_.serve_contact_snapshot) {
+                        const V3 body_force = s.R_OB.transpose() * force;
+                        force_body_N_[leg] = {body_force.x(), body_force.y(), body_force.z()};
+                    }
+                }
             }
             geometryGates(s, leg);
         }
@@ -149,6 +157,9 @@ public:
         for (int leg = 0; leg < 4; ++leg) {
             advance(s, leg, changed[leg]);
             contact_[leg] = (flags_[leg] & 1) && (state_[leg] == Contact || state_[leg] == Releasing);
+            support_confirmed_[leg] = settings_.serve_contact_snapshot && contact_[leg] &&
+                state_[leg] == Contact && (s.fixed_stance_prior || s.planned_contact[leg]) &&
+                fz_[leg] >= settings_.force_on_N;
         }
         contact = contact_;
         // 以确认后的接触年龄建立滤波信任，避免混用尚未落地时的计划 stance phase。
@@ -236,6 +247,8 @@ public:
         observation.fz = fz_;
         observation.relative_height = relative_z_; observation.relative_vz = relative_vz_;
         observation.force_on_N = settings_.force_on_N;
+        observation.force_body_N = force_body_N_;
+        observation.support_confirmed = support_confirmed_;
         for (int leg = 0; leg < 4; ++leg) observation.force_valid[leg] = (flags_[leg] & 1) != 0;
     }
 
@@ -334,6 +347,8 @@ private:
     double observer_age_ = 0.0, last_publish_s_ = -1.0, last_flush_s_ = -1.0;
     std::array<int, 4> state_{}, reason_{}, flags_{}, changes_{}, transitions_{}, contact_{};
     std::array<double, 4> pending_s_{}, lift_pending_s_{}, raw_fz_{}, fz_{}, rcond_{}, relative_z_{}, relative_vz_{};
+    std::array<std::array<double, 3>, 4> force_body_N_{};
+    std::array<int, 4> support_confirmed_{};
     std::ofstream csv_;
     rclcpp::Node::SharedPtr node_;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr diagnostics_;
@@ -345,7 +360,8 @@ public:
     Impl(const std::vector<std::string>& joints, const std::vector<std::string>& feet,
          const std::string& base, const std::string& imu, const Settings& settings)
         : observer(std::make_shared<ForceContactObserver>(base, feet, settings)),
-          filter(joints, feet, base, imu, observer, settings.serve_odometry) {}
+          filter(joints, feet, base, imu, observer, settings.serve_odometry,
+                 settings.serve_contact_snapshot, settings.contact_snapshot_only) {}
     std::shared_ptr<ForceContactObserver> observer;
     ShadowInEKF filter;
 };
@@ -367,5 +383,8 @@ bool ContactShadowInEKF::selectForControl(const rclcpp::Time& time, Estimator& e
 }
 bool ContactShadowInEKF::controlContact(const rclcpp::Time& time, ContactObservation& observation) const noexcept {
     return impl_->filter.controlContact(time, observation);
+}
+bool ContactShadowInEKF::shadowContact(const rclcpp::Time& time, ContactObservation& observation) noexcept {
+    return impl_->filter.shadowContact(time, observation);
 }
 } // namespace sysu219_guide_controller

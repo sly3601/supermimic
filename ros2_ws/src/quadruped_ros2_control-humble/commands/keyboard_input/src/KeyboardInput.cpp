@@ -11,15 +11,33 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cstdint>
 
 namespace {
 constexpr double hold_threshold_seconds = 0.10;
 constexpr double ramp_seconds = 3.0 - hold_threshold_seconds;
 constexpr auto trotting_timeout = std::chrono::milliseconds(250);
 
-bool isDirection(int key) {
-    return key == Qt::Key_W || key == Qt::Key_S || key == Qt::Key_A || key == Qt::Key_D ||
-           key == Qt::Key_Z || key == Qt::Key_C;
+enum Axis { Forward, Lateral, Turn };
+// Optional held-axis bits on /trotting_motion_input for the flat V1 actor.
+constexpr std::int32_t kKeyboardHeldAxesTag = 0x100;
+
+struct MotionKey {
+    int key;
+    Axis axis;
+    bool positive;
+};
+
+constexpr std::array<MotionKey, 6> motion_keys{{
+    {Qt::Key_W, Forward, true}, {Qt::Key_S, Forward, false},
+    {Qt::Key_Z, Lateral, true}, {Qt::Key_C, Lateral, false},
+    {Qt::Key_D, Turn, true}, {Qt::Key_A, Turn, false},
+}};
+
+const MotionKey* findMotionKey(int key) {
+    const auto match = std::find_if(motion_keys.begin(), motion_keys.end(),
+                                    [key](const MotionKey& binding) { return binding.key == key; });
+    return match == motion_keys.end() ? nullptr : &*match;
 }
 
 class KeyboardWindow final : public QWidget {
@@ -29,10 +47,11 @@ public:
         setFocusPolicy(Qt::StrongFocus);
         auto* layout = new QVBoxLayout(this);
         layout->addWidget(&status_);
-        layout->addWidget(new QLabel(QStringLiteral("W/S 前后走   A/D 原地转   长按 3 秒到上限"), this));
-        layout->addWidget(new QLabel(QStringLiteral("Z/C 左右平移（支持横移的策略）"), this));
+        layout->addWidget(new QLabel(QStringLiteral("W/S 前后   Z/C 左右   A/D 转向"), this));
+        layout->addWidget(new QLabel(QStringLiteral("支持组合键的策略可同时控制三轴，各轴长按 3 秒到上限"), this));
         layout->addWidget(new QLabel(QStringLiteral("1 被动   2 固定姿态   8 趴下   空格清零"), this));
-        layout->addWidget(new QLabel(QStringLiteral("3–7 / 9 模式键（hybrid 站稳后选策略）"), this));
+        layout->addWidget(new QLabel(QStringLiteral("3 / 4 / 6 / 7 / 9  旧步态（hybrid）"), this));
+        layout->addWidget(new QLabel(QStringLiteral("5  SuperMimic 平地行走（flat_v1，站稳后选择）"), this));
         refreshStatus();
     }
 
@@ -77,28 +96,53 @@ bool KeyboardInput::trottingActive() const {
     return last_trotting_frame_ != Clock::time_point{} && Clock::now() - last_trotting_frame_ < trotting_timeout;
 }
 
-float KeyboardInput::heldFraction(Clock::time_point now) const {
-    const double held_seconds = std::chrono::duration<double>(now - pressed_at_).count();
-    return static_cast<float>(std::clamp((held_seconds - hold_threshold_seconds) / ramp_seconds, 0.0, 1.0));
+int KeyboardInput::AxisMotion::direction() const {
+    return static_cast<int>(positive_held) - static_cast<int>(negative_held);
+}
+
+float KeyboardInput::AxisMotion::fraction(Clock::time_point now) const {
+    if (changed_at == Clock::time_point{}) return 0.0f;
+    const float target = direction();
+    const double elapsed = std::chrono::duration<double>(now - changed_at).count();
+    const double ramp_elapsed = target == 0.0f ? elapsed : elapsed - hold_threshold_seconds;
+    const float step = static_cast<float>(std::max(ramp_elapsed, 0.0) / ramp_seconds);
+    return start_fraction + std::clamp(target - start_fraction, -step, step);
+}
+
+void KeyboardInput::AxisMotion::setKeys(bool positive, bool negative, Clock::time_point now) {
+    const int previous = direction();
+    const float before_change = fraction(now);
+    positive_held = positive;
+    negative_held = negative;
+    if (direction() != previous) {
+        start_fraction = before_change;
+        changed_at = now;
+    }
 }
 
 void KeyboardInput::press(int key, bool repeat) {
     if (!rclcpp::ok()) return;
-    if (isDirection(key)) {
-        if (!repeat && trottingActive() && direction_ == 0) {
-            direction_ = key;
-            pressed_at_ = Clock::now();
+    if (const auto* binding = findMotionKey(key)) {
+        if (!repeat && trottingActive()) {
+            // Legacy policies accept exactly one key until its release ramp ends.
+            if (!flat_v1_ && std::any_of(motion_axes_.begin(), motion_axes_.end(), [](const AxisMotion& axis) {
+                    return axis.changed_at != Clock::time_point{};
+                })) return;
+            auto& axis = motion_axes_[binding->axis];
+            axis.setKeys(axis.positive_held || binding->positive,
+                         axis.negative_held || !binding->positive, Clock::now());
         }
         return;
     }
 
-    if (key >= Qt::Key_0 && key <= Qt::Key_9) {
+    if ((key >= Qt::Key_0 && key <= Qt::Key_9) || key == Qt::Key_V) {
         if (repeat) return;
-        const int command = key == Qt::Key_0 ? 10 : key - Qt::Key_0;
+        const int command = key == Qt::Key_V ? 5 : key == Qt::Key_0 ? 10 : key - Qt::Key_0;
         if (trottingActive() && ((command >= 3 && command <= 7) || command == 9)) return;
         stopMotion();
         last_trotting_frame_ = {};
         inputs_ = control_input_msgs::msg::Inputs{};
+        flat_v1_ = command == 5;
         inputs_.command = command;
         publisher_->publish(inputs_);
         clear_command_at_ = Clock::now() + std::chrono::milliseconds(20);
@@ -127,19 +171,20 @@ void KeyboardInput::press(int key, bool repeat) {
 }
 
 void KeyboardInput::release(int key) {
-    if (key == direction_) releaseMotion();
+    if (const auto* binding = findMotionKey(key)) {
+        auto& axis = motion_axes_[binding->axis];
+        axis.setKeys(axis.positive_held && !binding->positive,
+                     axis.negative_held && binding->positive, Clock::now());
+    }
 }
 
 void KeyboardInput::releaseMotion() {
-    if (direction_ == 0 || released_at_ != Clock::time_point{}) return;
-    released_at_ = Clock::now();
-    released_fraction_ = heldFraction(released_at_);
-    if (released_fraction_ == 0.0f) stopMotion();
+    const auto now = Clock::now();
+    for (auto& axis : motion_axes_) axis.setKeys(false, false, now);
 }
 
 void KeyboardInput::stopMotion() {
-    direction_ = 0;
-    released_at_ = {};
+    motion_axes_ = {};
     if (rclcpp::ok()) motion_publisher_->publish(control_input_msgs::msg::Inputs{});
 }
 
@@ -151,30 +196,30 @@ void KeyboardInput::update() {
         publisher_->publish(inputs_);
     }
 
-    if (direction_ == 0) return;
+    if (std::none_of(motion_axes_.begin(), motion_axes_.end(), [](const AxisMotion& axis) {
+            return axis.changed_at != Clock::time_point{};
+        })) return;
     if (!trottingActive()) {
         stopMotion();
         return;
     }
 
-    float fraction = heldFraction(now);
-    if (released_at_ != Clock::time_point{}) {
-        const double released_seconds = std::chrono::duration<double>(now - released_at_).count();
-        fraction = released_fraction_ - static_cast<float>(released_seconds / ramp_seconds);
-        if (fraction <= 0.0f) {
-            stopMotion();
-            return;
+    control_input_msgs::msg::Inputs motion;
+    motion.ly = motion_axes_[Forward].fraction(now);
+    motion.lx = motion_axes_[Lateral].fraction(now);
+    motion.rx = motion_axes_[Turn].fraction(now);
+    if (flat_v1_) {
+        motion.command = kKeyboardHeldAxesTag;
+        for (std::size_t axis = 0; axis < motion_axes_.size(); ++axis) {
+            if (motion_axes_[axis].direction() != 0) motion.command |= (1 << axis);
         }
     }
-
-    control_input_msgs::msg::Inputs motion;
-    switch (direction_) {
-        case Qt::Key_W: motion.ly = fraction; break;
-        case Qt::Key_S: motion.ly = -fraction; break;
-        case Qt::Key_A: motion.rx = -fraction; break;
-        case Qt::Key_D: motion.rx = fraction; break;
-        case Qt::Key_Z: motion.lx = fraction; break;
-        case Qt::Key_C: motion.lx = -fraction; break;
+    if (motion.ly == 0.0f && motion.lx == 0.0f && motion.rx == 0.0f &&
+        std::none_of(motion_axes_.begin(), motion_axes_.end(), [](const AxisMotion& axis) {
+            return axis.positive_held || axis.negative_held;
+        })) {
+        stopMotion();
+        return;
     }
     motion_publisher_->publish(motion);
 }

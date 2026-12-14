@@ -1,0 +1,34 @@
+sysu219_guide_controller:
+  ros__parameters:
+    flat_v1_enabled: true
+    # V1 的进场站姿，FR / FL / RR / RL，每腿 hip、thigh、calf。
+    stand_pos: [0.0, 0.899420240848, -1.453994486517,
+                0.0, 0.899420240848, -1.453994486517,
+                0.0, 0.992370954531, -1.380859671511,
+                0.0, 0.992370954531, -1.380859671511]
+    attitude_trim:
+      hardware_enabled: true
+      # 单关节额外前馈上限，N·m。真机和 Gazebo 微调测试都使用这一项。
+      max_effort_nm: 20.5
+
+      # P 看角度偏差，D 看角速度偏差。某轴填 0 可关闭该轴对应的反馈项。
+      kp_roll: 12.0     # 横滚回正，N·m/rad
+      kp_pitch: 12.0    # 俯仰回正，N·m/rad
+      kp_yaw: 4.0      # 偏航回正，N·m/rad
+      kd_roll: 18.5      # 横滚阻尼，N·m·s/rad
+      kd_pitch: 18.5     # 俯仰阻尼，N·m·s/rad
+      kd_yaw: 10.5       # 偏航阻尼，调左右摆头看这一项，N·m·s/rad
+
+      # 三轴请求力矩合量上限，N·m。
+      max_moment_nm: 40.0
+      # 姿态微调使用的摩擦系数。仿真地面摩擦单独配置。
+      friction: 0.28
+      # 加上补偿后，参与分配的承重脚应保留的最小向上反力，N。
+      min_normal_n: 15.0
+
+      # 单脚反力增量的合量上限与变化率上限，单位分别为 N、N/s。
+      max_delta_force_n: 40.0
+      max_delta_force_rate_n_per_s: 250.0
+      # 单关节额外前馈力矩的变化率上限，N·m/s。
+      # 原关节 PD 与额外前馈的合计仍受电机限幅。
+      max_effort_rate_nm_per_s: 100.0

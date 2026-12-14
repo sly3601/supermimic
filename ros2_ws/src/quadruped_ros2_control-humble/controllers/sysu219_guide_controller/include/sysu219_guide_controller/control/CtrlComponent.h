@@ -21,6 +21,9 @@ struct CtrlComponent {
     int odometry_mode = 1; // 0=旧KF，1=原InEKF，2=接触/滑移修复InEKF；仅配置时更换。
     bool contact_feedback_enabled = false, contact_observation_ready = false;
     sysu219_guide_controller::ContactObservation contact_observation;
+    bool attitude_trim_hardware = false;
+    bool attitude_trim_contact_ready = false;
+    sysu219_guide_controller::ContactObservation attitude_trim_contact;
 
     CtrlComponent() = default;
 };

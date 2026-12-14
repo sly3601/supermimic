@@ -86,6 +86,7 @@ add_library(${PROJECT_NAME} SHARED
         src/debug/foot_marker_publisher.cpp
 
         src/control/RLPolicy.cpp
+        src/control/BodyAttitudeTrim.cpp
         src/control/FlatPpoTracker.cpp
         src/FSM/StateRLWalk.cpp
 
@@ -212,6 +213,13 @@ if(BUILD_GAZEBO_PHYSICS_DEBUG)
                 pluginlib_export_plugin_description_file(gazebo_ros2_control sysu219_guide_controller.xml)
             endif()
             install(TARGETS sysu219_physics_debug LIBRARY DESTINATION lib/${PROJECT_NAME})
+            add_library(sysu219_gazebo_trim_contact SHARED src/debug/GazeboTrimContact.cpp)
+            target_compile_features(sysu219_gazebo_trim_contact PRIVATE cxx_std_17)
+            target_include_directories(sysu219_gazebo_trim_contact PRIVATE ${GAZEBO_INCLUDE_DIRS})
+            target_link_directories(sysu219_gazebo_trim_contact PRIVATE ${GAZEBO_LIBRARY_DIRS})
+            target_link_libraries(sysu219_gazebo_trim_contact PRIVATE ${GAZEBO_LIBRARIES})
+            ament_target_dependencies(sysu219_gazebo_trim_contact PUBLIC gazebo_ros rclcpp std_msgs)
+            install(TARGETS sysu219_gazebo_trim_contact LIBRARY DESTINATION lib/${PROJECT_NAME})
         endif()
     endif()
 endif()

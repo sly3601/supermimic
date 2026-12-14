@@ -4,6 +4,8 @@
 #include "sysu219_guide_controller/control/LocalGaitReference.h"
 #include "sysu219_guide_controller/gait/WaveGenerator.h"
 #include <ament_index_cpp/get_package_share_directory.hpp>
+#include "sysu219_guide_controller/control/StandardTrotReference.h"
+#include "sysu219_guide_controller/robot/FloatingBaseModel.h"
 #include <Eigen/Geometry>
 #include <onnxruntime_cxx_api.h>
 
@@ -14,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <optional>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -36,6 +39,17 @@ constexpr std::array<double, 12> kFixedstandPose{
     0.90, 0.90, 0.90, 0.90,
     -1.53, -1.53, -1.30, -1.30,
 };
+constexpr std::array<double, 12> kLevelFixedstandPose{
+    0., 0., 0., 0.,
+    0.899420240848, 0.899420240848, 0.992370954531, 0.992370954531,
+    -1.453994486517, -1.453994486517, -1.380859671511, -1.380859671511,
+};
+// Index of each FR/FL/RR/RL leg in the actor's FL/FR/RL/RR ordering.
+constexpr std::array<std::size_t, 4> kTrimLegToActor{1, 0, 3, 2};
+std::array<double, 2> ppoEffortBounds(double speed) {
+    return {std::clamp(200. * (-1. - speed / 22.), -100., 0.),
+            std::clamp(200. * ( 1. - speed / 22.), 0., 100.)};
+}
 constexpr double kRadiansPerDegree = 0.017453292519943295;
 constexpr double kTwoPi = 360.0 * kRadiansPerDegree;
 constexpr double kFixedstandStandingSpeed = 0.035;
@@ -55,6 +69,8 @@ constexpr char kSuperMimicContractId[] = "sysu219.supermimic_go2_key9_history10.
 constexpr char kSuperMimicContract[] = "012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2";
 constexpr char kSuperMimicHeadingContractId[] = "sysu219.supermimic_go2_key9_heading_feedback.v1";
 constexpr char kSuperMimicHeadingContract[] = "28992f80051e9ea906aa2cc6a14e52c68be090561685f31ae33b04bd81dd51f0";
+constexpr char kFlatV1ContractId[] = "sysu219.supermimic_flat76_history10.v1";
+constexpr char kFlatV1Contract[] = "01a184396f9455c30fb39b2ae5cc4a1ee6a4fd92afd5f543e49aeb35e4c29ea3";
 constexpr std::array kSuperMimicSlots{
     std::pair{"pure_hybrid_gait_key3.onnx", "3"},
     std::pair{"pure_hybrid_gait_key4.onnx", "4"},
@@ -86,6 +102,9 @@ constexpr std::size_t kSuperMimicInputWidth = kHybridPositionWidth * kSuperMimic
 constexpr std::size_t kSuperMimicHeadingInputWidth = kSuperMimicInputWidth + 1;
 constexpr std::size_t kHybridVelocityOnlyWidth = kLocalGaitWidth + 3;
 constexpr std::size_t kHybridFixedstandPitchWidth = kHybridVelocityOnlyWidth + 1;
+constexpr std::size_t kFlatV1FrameWidth = kHybridFixedstandPitchWidth + 1;
+constexpr std::size_t kFlatV1InputWidth = kFlatV1FrameWidth * kSuperMimicHistoryLength;
+static_assert(kFlatV1InputWidth == 760 && kFlatV1InputWidth >= kSuperMimicHeadingInputWidth);
 constexpr std::size_t kHybridFixedstandCycleMotionWidth = kHybridFixedstandPitchWidth + 4;
 constexpr std::size_t kHybridVelocityWidth = kHybridPositionWidth + 3;
 constexpr std::size_t kHybridFilteredOdometryWidth = kLocalGaitWidth + 4;
@@ -411,6 +430,7 @@ struct FlatPpoTracker::Impl {
         double yaw;
         std::int64_t elapsed_ns;
         const WaveGenerator& wave;
+        sysu219::wbc::FloatingBaseModel* geometry;
     };
     CtrlInterfaces& io;
     const Mode mode;
@@ -423,7 +443,7 @@ struct FlatPpoTracker::Impl {
     SmoothGaitReference smoothReference;
     LocalGaitReference localReference;
     std::array<float, kHybridFixedstandCycleMotionWidth> obs{};
-    std::array<float, kSuperMimicHeadingInputWidth> actorInput{};
+    std::array<float, kFlatV1InputWidth> actorInput{};
     std::array<float, 12> raw{};
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "sysu219_mpc_ppo"};
     Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
@@ -431,6 +451,10 @@ struct FlatPpoTracker::Impl {
     Ort::Value input{nullptr}, output{nullptr};
     bool started = false, fault = false, inferred = false;
     bool supermimic = false;
+    bool flat_v1 = false;
+    bool walk_heading_latched = false;
+    double walk_heading = 0.;
+    sysu219_guide_controller::StandardTrotReference standardTrotReference;
     bool supermimic_heading_feedback = false;
     bool superMimicWasTurning = false, superMimicWasMoving = false;
     double superMimicHeadingAnchor = 0.;
@@ -498,20 +522,26 @@ struct FlatPpoTracker::Impl {
                                        [&modelName](const auto& entry) { return modelName == entry.first; });
         const bool isSuperMimicSlot = slot != kSuperMimicSlots.end();
         supermimic_heading_feedback = mode == Mode::HybridGait && contract == kSuperMimicHeadingContractId;
-        supermimic = mode == Mode::HybridGait && (contract == kSuperMimicContractId || supermimic_heading_feedback);
-        if (supermimic != isSuperMimicSlot ||
-            (isSuperMimicSlot && (metadata(meta, "sysu219.keyboard_slot") != slot->second ||
-                                 (supermimic_heading_feedback && std::strcmp(slot->second, "5") != 0))))
+        flat_v1 = mode == Mode::HybridGait && contract == kFlatV1ContractId;
+        supermimic = mode == Mode::HybridGait &&
+            (contract == kSuperMimicContractId || supermimic_heading_feedback || flat_v1);
+        if (flat_v1 != (modelName == "pure_hybrid_gait_key5.onnx") ||
+            supermimic_heading_feedback || supermimic != isSuperMimicSlot ||
+            (isSuperMimicSlot && metadata(meta, "sysu219.keyboard_slot") != slot->second))
             throw std::runtime_error("SYSU219 SuperMimic policy does not match its keyboard slot");
         hybrid_velocity = mode == Mode::HybridGait && contract == kHybridVelocityGaitId;
         hybrid_fixedstand_cycle_motion = mode == Mode::HybridGait && contract == kHybridFixedstandCycleMotionId;
         hybrid_fixedstand_pitch = hybrid_fixedstand_cycle_motion ||
             (mode == Mode::HybridGait && contract == kHybridFixedstandPitchId);
-        hybrid_velocity_only = hybrid_fixedstand_pitch || (mode == Mode::HybridGait && contract == kHybridVelocityOnlyId);
+        hybrid_velocity_only = flat_v1 || hybrid_fixedstand_pitch || (mode == Mode::HybridGait && contract == kHybridVelocityOnlyId);
         hybrid_xy_hold = mode == Mode::HybridGait && contract == kHybridXYHoldId;
         hybrid_filtered_odometry = hybrid_xy_hold || (mode == Mode::HybridGait && contract == kHybridFilteredOdometryId);
         const bool lateralObservationTrial = hybrid_xy_hold && fingerprint == kHybridXYHoldObservationTrialContract;
-        if (hybrid_filtered_odometry) {
+        if (flat_v1) {
+            policy.id = kFlatV1ContractId;
+            policy.fingerprint = kFlatV1Contract;
+            policy.width = kFlatV1FrameWidth;
+        } else if (hybrid_filtered_odometry) {
             policy.id = hybrid_xy_hold ? kHybridXYHoldId : kHybridFilteredOdometryId;
             policy.fingerprint = hybrid_xy_hold ? kHybridXYHoldContract : kHybridFilteredOdometryContract;
             if (lateralObservationTrial) policy.fingerprint = kHybridXYHoldObservationTrialContract;
@@ -543,6 +573,7 @@ struct FlatPpoTracker::Impl {
             throw std::runtime_error("Wrong SYSU219 deployment contract or checkpoint");
         for (std::size_t j = 0; j < nominalPose.size(); ++j)
             nominalPose[j] = hybrid_fixedstand_pitch ? kFixedstandPose[j] : kPose[j / 4];
+        if (flat_v1) nominalPose = kLevelFixedstandPose;
         use_standing_cycle_feedback = hybrid_fixedstand_cycle_motion && modelName == "pure_hybrid_gait_key4.onnx";
         const bool key9ForwardHold = equal_hybrid_phases && sha == kKey9Checkpoint &&
                                      modelName == "pure_hybrid_gait_key9.onnx";
@@ -566,9 +597,12 @@ struct FlatPpoTracker::Impl {
                         modelName.c_str(), hold.kp, hold.kd, hold.positionDeadband, hold.trimLimit,
                         hold.positionCutoffHz, hold.velocityCutoffHz, hold.trimSlew);
         }
-        const auto inputWidth = supermimic
-            ? static_cast<int64_t>(supermimic_heading_feedback ? kSuperMimicHeadingInputWidth : kSuperMimicInputWidth)
-            : policy.width;
+        // V1 includes yaw error in each frame. Only the legacy heading policy appends it once.
+        int64_t inputWidth = policy.width;
+        if (supermimic) {
+            inputWidth *= kSuperMimicHistoryLength;
+            if (supermimic_heading_feedback) ++inputWidth;
+        }
         checkTensor(session->GetInputTypeInfo(0), inputWidth);
         const std::array<int64_t, 2> inShape{1, inputWidth}, outShape{1, 12};
         input = Ort::Value::CreateTensor<float>(memory, supermimic ? actorInput.data() : obs.data(),
@@ -592,14 +626,16 @@ struct FlatPpoTracker::Impl {
     }
 
     void captureActorHistory() {
+        // Append only at 50 Hz. The exported actor reads the command from the newest frame.
+        const auto width = static_cast<std::size_t>(policy.width);
         if (!started) {
             for (std::size_t frame = 0; frame < kSuperMimicHistoryLength; ++frame)
-                std::copy_n(obs.data(), kHybridPositionWidth, actorInput.data() + frame * kHybridPositionWidth);
+                std::copy_n(obs.data(), width, actorInput.data() + frame * width);
             return;
         }
-        constexpr auto retained = kSuperMimicInputWidth - kHybridPositionWidth;
-        std::memmove(actorInput.data(), actorInput.data() + kHybridPositionWidth, retained * sizeof(float));
-        std::copy_n(obs.data(), kHybridPositionWidth, actorInput.data() + retained);
+        const auto retained = (kSuperMimicHistoryLength - 1) * width;
+        std::memmove(actorInput.data(), actorInput.data() + width, retained * sizeof(float));
+        std::copy_n(obs.data(), width, actorInput.data() + retained);
     }
 
     void captureActorHeading(double yaw, const Eigen::Vector3d& command) {
@@ -615,6 +651,7 @@ struct FlatPpoTracker::Impl {
     }
 
     double lateralSpeedLimit() const {
+        if (flat_v1) return kFlatV1SpeedLimit;
         if (hybrid_fixedstand_pitch) return kFixedstandStandingSpeed;
         return hybrid_xy_hold ? kHybridLateralSpeedLimit : 0.;
     }
@@ -647,9 +684,11 @@ struct FlatPpoTracker::Impl {
             throw std::runtime_error("Invalid hybrid odometry or shared gait time");
         }
         if (hybrid && !started) {
-            const double period = equal_hybrid_phases ? WaveGenerator::kDiagonalTrotPeriod
+            const double period = flat_v1 ? WaveGenerator::kLevelDiagonalTrotPeriod
+                : equal_hybrid_phases ? WaveGenerator::kDiagonalTrotPeriod
                                                       : WaveGenerator::kLegacyTrotPeriod;
-            const double stance_ratio = equal_hybrid_phases ? WaveGenerator::kDiagonalTrotStanceRatio
+            const double stance_ratio = flat_v1 ? WaveGenerator::kLevelDiagonalTrotStanceRatio
+                : equal_hybrid_phases ? WaveGenerator::kDiagonalTrotStanceRatio
                                                             : WaveGenerator::kLegacyTrotStanceRatio;
             if (std::abs(hybrid->wave.getGaitPeriod() - period) > 1.e-12 ||
                 std::abs(hybrid->wave.get_t_stance() - period * stance_ratio) > 1.e-12)
@@ -697,7 +736,12 @@ struct FlatPpoTracker::Impl {
         const double lateralLimit = lateralSpeedLimit();
         const bool lateralCommand = hybrid && lateralLimit > 0.0 && cmd.y() != 0.0;
         Eigen::Vector3d bounded = FlatPpoTracker::boundCommand(cmd);
-        if (lateralCommand) {
+        if (flat_v1) {
+            bounded = cmd;
+            const double speed = std::hypot(cmd.x(), cmd.y());
+            if (speed > kFlatV1SpeedLimit) bounded.head<2>() *= kFlatV1SpeedLimit / speed;
+            bounded.z() = std::clamp(cmd.z(), -0.3, 0.3);
+        } else if (lateralCommand) {
             bounded << 0.0, std::clamp(cmd.y(), -lateralLimit, lateralLimit), 0.0;
         } else if (policy.filtered_targets) {
             bounded << std::clamp(cmd.x(), -0.3, 0.3), 0.0, std::clamp(cmd.z(), -0.3, 0.3);
@@ -747,6 +791,44 @@ struct FlatPpoTracker::Impl {
             const auto next = hybrid->wave.sampleSynchronizedTrot(hybrid->elapsed_ns + kPolicyPeriodNs);
             const double interval = started
                 ? (hybrid->elapsed_ns - previousHybridPolicyNs) * kSecondsPerNanosecond : kPeriod;
+            if (flat_v1) {
+                const auto policy_ns = (hybrid->elapsed_ns / kPolicyPeriodNs) * kPolicyPeriodNs;
+                const auto attitude = rot.normalized();
+                const Eigen::Vector3d forward = attitude * Eigen::Vector3d::UnitX();
+                const Eigen::Vector3d gyro(imu[4]->get_value(), imu[5]->get_value(), imu[6]->get_value());
+                sysu219::wbc::Vec12 joints_leg_major;
+                double nominal_error = 0.0;
+                for (std::size_t j = 0; j < q.size(); ++j) {
+                    joints_leg_major[3 * kTrimLegToActor[j % 4] + j / 4] = q[j];
+                    nominal_error = std::max(nominal_error, std::abs(q[j] - nominalPose[j]));
+                }
+                double heading_com_x = std::numeric_limits<double>::quiet_NaN();
+                Eigen::Vector3d com;
+                if (hybrid->geometry && hybrid->geometry->centerOfMassBody(joints_leg_major, com) &&
+                    forward.head<2>().squaredNorm() > 1.e-8)
+                    heading_com_x = forward.head<2>().normalized().dot((attitude * com).head<2>());
+                const bool settled = hybrid->velocity.head<2>().squaredNorm() <= 0.09 * 0.09 &&
+                                     std::abs((attitude * gyro).z()) <= 0.25;
+                const auto reference = standardTrotReference.step(
+                    bounded, hybrid->wave, policy_ns, heading_com_x, settled, nominal_error);
+                std::copy(reference.begin(), reference.end(), obs.begin() + kProprioceptionWidth);
+                const auto& motion = standardTrotReference.policyCommand();
+                const auto& recovery = standardTrotReference.recoveryCommand();
+                const auto& cue = recovery.isZero(0.) ? motion : recovery;
+                for (std::size_t axis = 0; axis < 3; ++axis)
+                    obs[6 + axis] = static_cast<float>(cue[axis]);
+                const double imuYaw = std::atan2(forward.y(), forward.x());
+                if (started) {
+                    if (!walk_heading_latched) {
+                        walk_heading = imuYaw;
+                        walk_heading_latched = true;
+                    }
+                    walk_heading = std::remainder(walk_heading + kPeriod * motion.z(), kTwoPi);
+                }
+                obs[kHybridVelocityOnlyWidth] = 0.f;
+                obs[kHybridFixedstandPitchWidth] = walk_heading_latched
+                    ? static_cast<float>(std::remainder(walk_heading - imuYaw, kTwoPi)) : 0.f;
+            }
             if (!hybrid_velocity_only || forwardHold) {
                 if (!started) {
                     hybridPositionOrigin = hybrid->position;
@@ -830,9 +912,11 @@ struct FlatPpoTracker::Impl {
                     std::copy(measured.begin(), measured.end(), obs.begin() + kHybridPositionWidth);
                 }
             }
-            const auto reference = localReference.stepSynchronized(bounded, current.cycle, next.contact, next.phase,
-                interval, hybrid->wave.get_t_stance(), hybrid->wave.get_t_swing());
-            std::copy(reference.begin(), reference.end(), obs.begin() + kProprioceptionWidth);
+            if (!flat_v1) {
+                const auto reference = localReference.stepSynchronized(bounded, current.cycle, next.contact, next.phase,
+                    interval, hybrid->wave.get_t_stance(), hybrid->wave.get_t_swing());
+                std::copy(reference.begin(), reference.end(), obs.begin() + kProprioceptionWidth);
+            }
             previousHybridPolicyNs = hybrid->elapsed_ns;
             nextHybridPolicyNs = (hybrid->elapsed_ns / kPolicyPeriodNs + 1) * kPolicyPeriodNs;
         } else if (local && inferenceDue) {
@@ -869,15 +953,14 @@ struct FlatPpoTracker::Impl {
                 pos = smoothedPos[j];
             }
             const double targetKp = policy.pure ? 260.0 : kKp[j / 4];
-            const double targetKd = policy.pure ? 3.8 : 4.5;
+            const double targetKd = flat_v1 ? 4.6 : policy.pure ? 3.8 : 4.5;
             const double kp = startKp[j] + blend * (targetKp - startKp[j]);
             const double kd = startKd[j] + blend * (targetKd - startKd[j]);
             const double tau = checked(kp * (pos - q[j]) - kd * dq[j]);
             // Preserve the held joint goal. Scale both PD gains only if the
             // estimated joint effort would exceed the URDF or training speed curve.
             // Beyond no-load speed the motor may brake, but cannot drive further.
-            const double lo = std::clamp(200. * (-1. - dq[j] / 22.), -100., 0.);
-            const double hi = std::clamp(200. * (1. - dq[j] / 22.), 0., 100.);
+            const auto [lo, hi] = ppoEffortBounds(dq[j]);
             const double scale = tau == 0. ? 1. : std::clamp(tau, lo, hi) / tau;
             commands[j] = {checked(pos), checked(kp * scale), checked(kd * scale)};
         }
@@ -944,6 +1027,9 @@ void FlatPpoTracker::reset() {
     impl_->hybridOdometrySecondPole.fill(0.f);
     impl_->hybridFilteredVelocity.fill(0.f);
     impl_->fixedstandPitchTarget = 0.;
+    impl_->walk_heading_latched = false;
+    impl_->walk_heading = 0.;
+    impl_->standardTrotReference.reset();
     impl_->standingCycleMotion.reset();
     impl_->planarHold.reset();
     impl_->raw.fill(0.f);
@@ -994,10 +1080,11 @@ bool FlatPpoTracker::stepLocal(double dt, const Eigen::Vector3d& cmd) {
 
 bool FlatPpoTracker::stepHybrid(double dt, const Eigen::Vector3d& cmd, const Eigen::Vector3d& positionWorld,
                                const Eigen::Vector3d& velocityWorld, double yawWorld,
-                               std::int64_t gaitElapsedNs, const WaveGenerator& wave) {
+                               std::int64_t gaitElapsedNs, const WaveGenerator& wave,
+                               sysu219::wbc::FloatingBaseModel* geometry) {
     if (!ready() || impl_->mode != Mode::HybridGait) return false;
     try {
-        const Impl::HybridMeasurement measurement{positionWorld, velocityWorld, yawWorld, gaitElapsedNs, wave};
+        const Impl::HybridMeasurement measurement{positionWorld, velocityWorld, yawWorld, gaitElapsedNs, wave, geometry};
         impl_->update(dt, nullptr, cmd, Eigen::Matrix<double, 3, 4>::Zero(),
                       Eigen::Matrix<int, 4, 1>::Zero(), 0., nullptr, &measurement);
         return true;
@@ -1007,4 +1094,48 @@ bool FlatPpoTracker::stepHybrid(double dt, const Eigen::Vector3d& cmd, const Eig
                      impl_->supermimic ? "SuperMimic" : "Hybrid PPO", e.what());
         return false;
     }
+}
+
+bool FlatPpoTracker::usesFlatV1() const { return impl_ && impl_->flat_v1; }
+
+const std::array<int, 4>& FlatPpoTracker::plannedContactPreview() const {
+    return impl_->standardTrotReference.previewContacts();
+}
+
+bool FlatPpoTracker::readAttitudeTrimInput(bool hardware,
+        sysu219_guide_controller::BodyAttitudeTrim::Input& input) const {
+    if (!ready() || !impl_->flat_v1 || !impl_->walk_heading_latched) return false;
+    const auto& imu = impl_->imu;
+    const Eigen::Quaterniond attitude(imu[0]->get_value(), imu[1]->get_value(),
+                                      imu[2]->get_value(), imu[3]->get_value());
+    const Eigen::Vector3d gyro(imu[4]->get_value(), imu[5]->get_value(), imu[6]->get_value());
+    if (!attitude.coeffs().allFinite() || attitude.norm() < 0.5 || attitude.norm() > 1.5 ||
+        !gyro.allFinite()) return false;
+    input.body_to_world = attitude.normalized().toRotationMatrix();
+    input.reference_to_world = Eigen::AngleAxisd(impl_->walk_heading, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+    input.angular_velocity_world = input.body_to_world * gyro;
+    input.reference_angular_velocity_world.z() = impl_->standardTrotReference.policyCommand().z();
+    for (std::size_t leg = 0; leg < input.feet.size(); ++leg) {
+        auto& foot = input.feet[leg];
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            const auto& joint = impl_->joints[4 * axis + kTrimLegToActor[leg]];
+            const double speed = joint.dq->get_value();
+            const auto [lower, upper] = ppoEffortBounds(speed);
+            const double kp = joint.kp->get_value();
+            // 真机给 MIT 编码误差和下个控制周期的位置变化留出余量。
+            const double reserve = hardware ? 1.0 + kp * std::abs(speed) * kControllerPeriod : 0.0;
+            foot.effort_lower(axis) = std::min(0.0, lower + reserve);
+            foot.effort_upper(axis) = std::max(0.0, upper - reserve);
+            foot.pd_effort(axis) = kp * (joint.pos->get_value() - joint.q->get_value()) +
+                joint.kd->get_value() * (joint.vel->get_value() - speed);
+        }
+    }
+    return true;
+}
+
+void FlatPpoTracker::writeAttitudeTrimEffort(
+        const sysu219_guide_controller::BodyAttitudeTrim::FeetMatrix& effort) {
+    for (std::size_t leg = 0; leg < kTrimLegToActor.size(); ++leg)
+        for (std::size_t axis = 0; axis < 3; ++axis)
+            impl_->joints[4 * axis + kTrimLegToActor[leg]].effort->set_value(effort(axis, leg));
 }

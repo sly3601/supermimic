@@ -160,6 +160,37 @@ FloatingBaseModel::FloatingBaseModel(const std::string& urdf, const std::string&
 }
 
 
+bool FloatingBaseModel::centerOfMassBody(const Vec12& joints, Vec3& center)
+{
+  if (!joints.allFinite()) return false;
+  center.setZero();
+  double mass = 0.0;
+  for (std::size_t i = 0; i < links_.size(); ++i)
+  {
+    const auto& link = links_[i];
+    auto& state = states_[i];
+    if (link.parent < 0)
+    {
+      state.position.setZero();
+      state.rotation.setIdentity();
+    }
+    else
+    {
+      const auto& parent = states_[link.parent];
+      state.position.noalias() = parent.position + parent.rotation * link.origin;
+      state.rotation.noalias() = parent.rotation * link.rotation;
+      if (link.joint >= 0)
+        state.rotation = (state.rotation * Eigen::AngleAxisd(joints(link.joint), link.axis).toRotationMatrix()).eval();
+    }
+    center += link.mass * (state.position + state.rotation * link.com);
+    mass += link.mass;
+  }
+  if (!(mass > 0.0) || !center.allFinite()) return false;
+  center /= mass;
+  return true;
+}
+
+
 void FloatingBaseModel::update(WbcInput& input, Mat18& M, Vec18& C)
 {
   if (!input.q_j.allFinite() || !input.qdot.allFinite() || !input.R_OB.allFinite() ||

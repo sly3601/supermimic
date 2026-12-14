@@ -1,9 +1,21 @@
 {
-  "checkpoint": "model_9750.pt",
-  "checkpoint_sha256": "5ba234cf07b4f62d87af4d171ed300b6085e227ac009a8c43eda1e88de0d7f12",
+  "checkpoint": "model_13450.pt",
+  "checkpoint_sha256": "d9ac881270e6d689495208c6e95f73ef5af2a92d7ef8df4b406fc853e7439364",
   "contract": {
-    "id": "sysu219.supermimic_go2_key9_heading_feedback.v1",
-    "observation_width": 741,
+    "id": "sysu219.supermimic_flat76_history10.v1",
+    "observation_width": 760,
+    "observation_terms": [
+      "base_ang_vel",
+      "projected_gravity",
+      "velocity_commands",
+      "joint_pos",
+      "joint_vel",
+      "actions",
+      "local_gait_reference",
+      "odometry_linear_velocity",
+      "pitch_target",
+      "standing_yaw_error"
+    ],
     "actor_joint_order": [
       "FL_hip_joint",
       "FR_hip_joint",
@@ -18,46 +30,24 @@
       "RL_calf_joint",
       "RR_calf_joint"
     ],
-    "observation_terms": [
-      "base_ang_vel",
-      "projected_gravity",
-      "velocity_commands",
-      "joint_pos",
-      "joint_vel",
-      "actions",
-      "local_gait_reference",
-      "odometry_position_delta"
-    ],
-    "velocity_frame": "body",
-    "gravity": "world negative unit Z expressed in body frame",
-    "velocity_commands": [
-      "body_vx_m_s",
-      "body_vy_m_s",
-      "body_yaw_rate_rad_s"
-    ],
-    "command_abs_limits": [
-      0.3,
-      0.0,
-      0.3
-    ],
-    "tracking_reference": [],
     "q0_rad": [
       0.0,
       0.0,
       0.0,
       0.0,
-      0.67,
-      0.67,
-      0.67,
-      0.67,
-      -1.3,
-      -1.3,
-      -1.3,
-      -1.3
+      0.899420240848,
+      0.899420240848,
+      0.992370954531,
+      0.992370954531,
+      -1.453994486517,
+      -1.453994486517,
+      -1.380859671511,
+      -1.380859671511
     ],
-    "action_scale_rad": 0.25,
-    "last_action": "raw deterministic network output before scaling or deployment joint limits",
     "policy_period_s": 0.02,
+    "controller_period_s": 0.004,
+    "action_scale_rad": 0.25,
+    "raw_action_limit": 3.0,
     "kp": [
       260.0,
       260.0,
@@ -73,18 +63,18 @@
       260.0
     ],
     "kd": [
-      3.8,
-      3.8,
-      3.8,
-      3.8,
-      3.8,
-      3.8,
-      3.8,
-      3.8,
-      3.8,
-      3.8,
-      3.8,
-      3.8
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6
     ],
     "joint_bounds_by_type_rad": [
       [
@@ -100,80 +90,60 @@
         -0.888
       ]
     ],
-    "motor_stall_nm": 200.0,
-    "motor_no_load_rad_s": 22.0,
-    "training_effort_limit_nm": 100.0,
-    "urdf_effort_limit_nm": 100.0,
-    "gait_clock": [
-      "sin(2*pi*cycle)",
-      "cos(2*pi*cycle)"
-    ],
-    "period_s": 0.65,
-    "entry_cycle": 0.5,
-    "stance_ratio": 0.5,
-    "torque_response_time_s": 0.004,
-    "actuation": "PD with zero velocity target and zero feedforward",
     "entry_duration_s": 0.5,
-    "entry_stiffness": 260.0,
-    "entry_damping": 3.8,
-    "entry_front_hip_thigh_calf_rad": [
-      0.0,
-      0.9,
-      -1.53
-    ],
-    "entry_rear_hip_thigh_calf_rad": [
-      0.0,
-      0.9,
-      -1.3
-    ],
-    "gait_reference_lookahead_s": 0.02,
-    "swing_height_m": 0.07,
-    "controller_period_s": 0.004,
-    "target_smoothing": "exact zero-order hold of two continuous first-order poles",
     "target_smoothing_each_tau_s": 0.01,
-    "target_smoothing_reset": "measured joint position",
-    "odometry": "original InEKF",
-    "gait_reference": [
-      "gait_clock:sin,cos",
-      "lookahead_nominal_heading_xyz_m_relative_to_base:FR,FL,RR,RL",
-      "lookahead_nominal_relative_velocity_xyz_m_s_held_command:FR,FL,RR,RL"
+    "velocity_frame": "current heading axes in XY, world Z",
+    "planar_velocity_source": "inekf_10hz",
+    "odometry_velocity_alpha": 0.6726238018,
+    "planar_velocity_columns_zero_based": [
+      71,
+      72
     ],
-    "gait_reference_command_filter_tau_s": 0.18,
-    "gait_reference_nominal_centers_m": [
-      [
-        0.2825648552583156,
-        -0.2183,
-        -0.4173655010846403
-      ],
-      [
-        0.2825648552583156,
-        0.2183,
-        -0.4173655010846403
-      ],
-      [
-        -0.4652444922328959,
-        -0.2183,
-        -0.4173655010846403
-      ],
-      [
-        -0.4652444922328959,
-        0.2183,
-        -0.4173655010846403
-      ]
+    "command_abs_limits": [
+      0.2,
+      0.2,
+      0.3
     ],
-    "gait_phase_source": "shared 250 Hz WaveGenerator control time",
-    "odometry_period_s": 0.004,
-    "odometry_position_delta": {
-      "order": [
-        "x",
-        "y",
-        "z"
-      ],
-      "units": "m",
-      "anchor": "first accepted odometry pose at gait entry",
-      "frame": "entry odometry heading axes in XY and world Z"
-    },
-    "frame_observation_width": 74,
+    "forward_only": false,
+    "period_s": 0.99,
+    "stance_s": 0.66,
+    "swing_s": 0.33,
+    "phase_leg_order": [
+      "FR",
+      "FL",
+      "RR",
+      "RL"
+    ],
+    "phase_bias_s": [
+      0.0,
+      0.495,
+      0.495,
+      0.0
+    ],
+    "entry_cycle": 0.5,
+    "gait_reference_lookahead_s": 0.02,
+    "training_gait_reference_command_filter_tau_s": 0.18,
+    "command_slew_m_s2": 0.5,
+    "yaw_command_slew_rad_s2": 0.75,
+    "gait_reference_swing_height_m": 0.07,
+    "gait_reference_forward_bias_m": 0.0,
+    "pitch_target_rad": 0.0,
+    "heading_target": "first post-entry IMU heading plus integrated shaped yaw rate",
+    "planar_command_norm_limit_m_s": 0.2,
+    "keyboard_planar_speed_limit_m_s": 0.15,
+    "gait_reference_swing_apex_hold_s": 0.0,
+    "gait_reference_swing_lift_scale": "binary per-leg activity latched at lift-off",
+    "stop_at_zero": "finish active swing and stand, with at most two conditional half-height recovery steps on deployment",
+    "training_contract_id": "sysu219.pure_hybrid_gait76.fixedstand_standard_trot.v2",
+    "support_posture_bias_m": 0.035,
+    "support_posture_rate_limit_m_s": 0.12,
+    "full_stance_kp_scale": 1.0,
+    "full_stance_transition_s": 0.04,
+    "attitude_trim_training_gain_range": [
+      0.0,
+      1.5
+    ],
+    "frame_observation_width": 76,
     "history_length": 10,
     "history_order": "oldest_to_newest",
     "history_initialization": "repeat_first_observation",
@@ -181,18 +151,11 @@
       6,
       9
     ],
-    "policy_algorithm": "SuperMimic",
-    "raw_action_limit": 3.0,
-    "heading_error": {
-      "index": 740,
-      "units": "rad",
-      "sign": "target_minus_current_wrapped",
-      "active_when": "zero_yaw_rate_command"
-    }
+    "policy_algorithm": "SuperMimic"
   },
-  "contract_sha256": "28992f80051e9ea906aa2cc6a14e52c68be090561685f31ae33b04bd81dd51f0",
-  "onnx_sha256": "0fd883b043bb9c060d37d5d9f7c560da35be92834747e2ce7d47f4bce56eee71",
-  "onnx_reference_vs_torch_max_abs": 3.814697265625e-06,
-  "run": "sim2real-warm-start-fall-cost-80-integrated-slip-stance-slide-x4-clearance-2-stance-contact-1-stance-gated-swing-drive-transient-1.5-zero-support-touchdown-xy-guard-xy-16-touch-v-1-heading-feedback-no-position-2026-12-05_22-35-10_981210",
+  "contract_sha256": "01a184396f9455c30fb39b2ae5cc4a1ee6a4fd92afd5f543e49aeb35e4c29ea3",
+  "onnx_sha256": "59a627b443a6a9ce6d62ac1931aba2baa18347be05ec9c546231b5d522498abf",
+  "onnx_reference_vs_torch_max_abs": 7.271766662597656e-06,
+  "run": "flat-v1-history10-physics-resume-2026-12-14_17-52-03_320292",
   "keyboard_slot": 5
 }

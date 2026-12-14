@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import runpy
 import sysconfig
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -119,7 +120,9 @@ def launch_setup(context, *args, **kwargs):
                         Path('/usr/lib') / sysconfig.get_config_var('MULTIARCH') / 'gazebo-11/plugins'])
     missing = optional_sensor_publishers(root, plugin_dirs)
 
-    policy = context.launch_configurations['policy']
+    requested = context.launch_configurations['policy']
+    flat_v1 = requested == 'flat_v1'
+    policy = 'hybrid' if flat_v1 else requested
     guide_policy_args = []
     if policy in ('pure', 'smooth', 'local', 'hybrid', 'tracking', 'stand'):
         model, overlay = {
@@ -131,7 +134,7 @@ def launch_setup(context, *args, **kwargs):
             'tracking': ('mpc_foot_tracker.onnx', 'mpc_tracking.yaml'),
         }[policy]
         policy_share = Path(get_package_share_directory('sysu219_guide_controller'))
-        if model:
+        if model and not flat_v1:
             model_path = policy_share / 'model' / model
             if not model_path.is_file():
                 raise RuntimeError(f'策略 {policy} 尚无已导出的模型 {model}。请先完成对应任务的训练和导出。')
@@ -163,6 +166,17 @@ def launch_setup(context, *args, **kwargs):
         ros = ET.SubElement(plugin, 'ros')
         ET.SubElement(ros, 'namespace').text = '/gazebo'
         diagnostics_status = '[PHYSICS_DEBUG] plugin available; enabled by Csv_DebugMode'
+    if flat_v1:
+        launch_dir = policy_share / 'launch'
+        profile = runpy.run_path(str(launch_dir / 'flat_v1_profile.py'))
+        profile['require_flat_v1'](policy_share / 'model')
+        plugin_path = Path(physics_debug_path).with_name('libsysu219_gazebo_trim_contact.so')
+        if not plugin_path.is_file():
+            raise RuntimeError(f'V1 仿真缺少姿态微调接触插件 {plugin_path}')
+        gazebo = ET.SubElement(root, 'gazebo')
+        ET.SubElement(gazebo, 'plugin', filename=str(plugin_path), name='sysu219_gazebo_trim_contact')
+        for name in ('flat_v1.yaml', 'flat_v1_gazebo.yaml'):
+            guide_policy_args.extend(['--param-file', str(launch_dir / name)])
     robot_description = ET.tostring(root, encoding='unicode')
 
     rviz_config_file = os.path.join(
@@ -306,7 +320,8 @@ def launch_setup(context, *args, **kwargs):
             ),
             launch_arguments={
                 'verbose': 'true',
-                'world': str(Path(__file__).resolve().with_name('slippery_ground.world')),
+                'world': str(Path(__file__).resolve().with_name(
+                    'flat_v1.world' if flat_v1 else 'slippery_ground.world')),
             }.items(),
         ),
 
@@ -379,8 +394,8 @@ def generate_launch_description():
         [
             pkg_description,
             DeclareLaunchArgument(
-                'policy', default_value='pure', choices=['pure', 'smooth', 'local', 'hybrid', 'stand', 'flat', 'tracking'],
-                description='SYSU219 gait PPO, hybrid PPO with InEKF, standing check or MPC-backed PPO'),
+                'policy', default_value='pure', choices=['pure', 'smooth', 'local', 'hybrid', 'flat_v1', 'stand', 'flat', 'tracking'],
+                description='SYSU219 flat_v1 SuperMimic, legacy gait actors, standing check or MPC-backed PPO'),
             height,
             *cpu_monitor_actions(),
             DeclareLaunchArgument(

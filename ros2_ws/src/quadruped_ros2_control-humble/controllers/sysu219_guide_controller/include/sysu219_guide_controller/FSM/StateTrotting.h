@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <kdl/jacobian.hpp>
 #include <vector>
 
 #include <control_input_msgs/msg/inputs.hpp>
@@ -33,7 +35,9 @@ public:
 
     bool faulted() const { return fault_; }
     bool ready() const { return active_tracker_ && active_tracker_->ready(); }
-    bool primaryPolicyReady() const { return tracker_.ready(); }
+    bool primaryPolicyReady() const {
+        return tracker_.ready() && (!tracker_.usesFlatV1() || flat_v1_wave_);
+    }
     bool usesEqualHybridPhases() const { return tracker_.usesEqualHybridPhases(); }
     static bool isHybridPolicyKey(int key);
     bool selectHybridPolicy(int key);
@@ -48,6 +52,7 @@ public:
 private:
     struct MotionInput {
         double lx = 0.0, ly = 0.0, rx = 0.0;
+        std::int32_t keyboard_axes = 0;
         std::chrono::steady_clock::time_point received_at{};
     };
     struct CyclePoseSample {
@@ -59,9 +64,15 @@ private:
         Eigen::Vector2d velocity = Eigen::Vector2d::Zero();
         double yaw_rate = 0.0;
     };
+    struct GazeboTrimContacts {
+        double stamp_s = -1.0;
+        std::chrono::steady_clock::time_point received_at{};
+        std::array<int, 4> contact{};
+    };
     using Reference = std_msgs::msg::Float64MultiArray;
     Vec3 requestedVelocityBody() const;
     void updateMotion(double dt);
+    void updateAttitudeTrim(double now, double dt);
     bool updatePlan(double now, const Vec34& measured_feet);
     void publishTrottingActive();
     void resetCycleDisplay();
@@ -79,7 +90,17 @@ private:
     const bool hybrid_gait_;
     std::unique_ptr<GaitGenerator> gait_;
     FlatPpoTracker tracker_;
-    static constexpr std::array<int, 6> hybrid_policy_keys_{3, 4, 5, 6, 7, 9};
+    static constexpr int kFlatV1Key = 5;
+    static constexpr std::array<int, 5> hybrid_policy_keys_{3, 4, 6, 7, 9};
+    std::shared_ptr<WaveGenerator> flat_v1_wave_;
+    bool flat_v1_clock_active_ = false;
+    sysu219_guide_controller::BodyAttitudeTrim attitude_trim_;
+    bool attitude_trim_gazebo_ = false;
+    std::shared_ptr<std::atomic<double>> first_trim_effort_;
+    rclcpp::TimerBase::SharedPtr trim_report_;
+    KDL::Jacobian attitude_trim_jacobian_{3};
+    std::shared_ptr<realtime_tools::RealtimeBuffer<GazeboTrimContacts>> gazebo_trim_contacts_;
+    rclcpp::Subscription<Reference>::SharedPtr gazebo_trim_subscription_;
     std::array<std::unique_ptr<FlatPpoTracker>, hybrid_policy_keys_.size()> hybrid_trackers_;
     FlatPpoTracker* active_tracker_;
     int selected_key_ = 0;

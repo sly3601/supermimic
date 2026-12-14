@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import runpy
 import sys
 from pathlib import Path
 
@@ -19,13 +20,11 @@ from launch_ros.actions import Node
 
 
 def local_install():
-    # A colcon symlink install can expose either the installed or the source launch path.
-    for path in Path(__file__).absolute().parents:
+    prefix = Path(get_package_prefix('sysu219_guide_controller')).resolve()
+    for path in (prefix, *prefix.parents):
         if path.name == 'install':
-            return path.resolve()
-        if path.name == 'src':
-            return (path.parent / 'install').resolve()
-    raise RuntimeError('无法识别此启动文件所属的 ROS 工作区，请加载本工程的 install/local_setup.bash。')
+            return path
+    raise RuntimeError('无法识别本工程的安装目录。请在编译目录执行 source install/setup.bash。')
 
 
 PURE_POLICIES = {
@@ -35,11 +34,9 @@ PURE_POLICIES = {
     'hybrid': ('pure_hybrid_gait_ppo', 'sysu219.pure_hybrid_gait74.v1', 74),
 }
 
-SUPERMIMIC_SLOTS = (3, 4, 5)
+SUPERMIMIC_SLOTS = (3, 4)  # Slot 5 has its own flat_v1 preflight and gait clock.
 SUPERMIMIC_ID = ('sysu219.supermimic_go2_key9_history10.v1', 740)
 SUPERMIMIC_FINGERPRINT = '012512b8855a6d1b3b7bee6edb141c32fdcfab6d0a7e8f3f89ba594157f25ba2'
-SUPERMIMIC_HEADING_ID = ('sysu219.supermimic_go2_key9_heading_feedback.v1', 741)
-SUPERMIMIC_HEADING_FINGERPRINT = '28992f80051e9ea906aa2cc6a14e52c68be090561685f31ae33b04bd81dd51f0'
 
 
 def require_policy_artifact(model, expected_identity, accepted=None, *, keyboard_slot=None):
@@ -79,8 +76,6 @@ def require_pure_policy(model_dir, kind):
     if kind == 'hybrid':
         for slot in SUPERMIMIC_SLOTS:
             accepted = {SUPERMIMIC_FINGERPRINT: SUPERMIMIC_ID}
-            if slot == 5:
-                accepted[SUPERMIMIC_HEADING_FINGERPRINT] = SUPERMIMIC_HEADING_ID
             require_policy_artifact(model_dir / f'pure_hybrid_gait_key{slot}.onnx', SUPERMIMIC_ID,
                                     accepted, keyboard_slot=slot)
 
@@ -96,13 +91,19 @@ def after_success(process, next_process):
 def launch_setup(context):
     install = local_install()
     description_name = LaunchConfiguration('pkg_description').perform(context)
-    kind = LaunchConfiguration('policy').perform(context)
+    requested = LaunchConfiguration('policy').perform(context)
+    flat_v1 = requested == 'flat_v1'
+    kind = 'hybrid' if flat_v1 else requested
     for name in dict.fromkeys(('sysu219_guide_controller', 'sysu219_description', description_name, 'hardware_sysu219')):
         prefix = Path(get_package_prefix(name)).resolve()
         if prefix != install and install not in prefix.parents:
             raise RuntimeError(f'{name} 解析到了其他工作区：{prefix}。请加载 {install}/local_setup.bash。')
     controller_share = Path(get_package_share_directory('sysu219_guide_controller'))
-    require_pure_policy(controller_share / 'model', kind)
+    if flat_v1:
+        profile = runpy.run_path(str(controller_share / 'launch' / 'flat_v1_profile.py'))
+        profile['require_flat_v1'](controller_share / 'model')
+    else:
+        require_pure_policy(controller_share / 'model', kind)
 
     description = Path(get_package_share_directory(description_name))
     config = description / 'config'
@@ -118,6 +119,8 @@ def launch_setup(context):
     # Match the original 500 Hz hardware read/write loop. The spawner applies
     # the policy override to the guide only, which runs at 250 Hz.
     guide_parameters = [*hardware_parameters, str(config / policy_config)]
+    if flat_v1:
+        guide_parameters.append(str(controller_share / 'launch' / 'flat_v1.yaml'))
     manager = Node(
         package='controller_manager', executable='ros2_control_node',
         parameters=hardware_parameters,
@@ -161,7 +164,7 @@ def launch_setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('pkg_description', default_value='sysu219_description'),
-        DeclareLaunchArgument('policy', default_value='hybrid', choices=list(PURE_POLICIES)),
+        DeclareLaunchArgument('policy', default_value='hybrid', choices=[*PURE_POLICIES, 'flat_v1']),
         DeclareLaunchArgument('rviz', default_value='true', choices=['true', 'false']),
         OpaqueFunction(function=launch_setup),
     ])

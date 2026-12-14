@@ -2,13 +2,17 @@
 
 #include "sysu219_guide_controller/control/SmoothGaitReference.h"
 
+#include "sysu219_guide_controller/control/BodyAttitudeTrim.hpp"
+
 #include <Eigen/Core>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
 
 struct CtrlInterfaces;
 class WaveGenerator;
+namespace sysu219::wbc { class FloatingBaseModel; }
 
 // Construct during controller activation. Body axes: x forward, y left, z up.
 // footB columns and contacts use ROS gait leg order FR, FL, RR, RL.
@@ -23,6 +27,11 @@ public:
     bool didInfer() const;  // Last successful step computed a fresh actor output.
     bool readFilteredHorizontalVelocity(Eigen::Vector2d& headingVelocity) const;
     bool usesEqualHybridPhases() const;
+    static constexpr double kFlatV1SpeedLimit = 0.20;  // Untagged /trotting_motion_input.
+    bool usesFlatV1() const;
+    const std::array<int, 4>& plannedContactPreview() const;
+    bool readAttitudeTrimInput(bool hardware, sysu219_guide_controller::BodyAttitudeTrim::Input& input) const;
+    void writeAttitudeTrimEffort(const sysu219_guide_controller::BodyAttitudeTrim::FeetMatrix& effort);
     double hybridLateralSpeedLimit() const;
     void reset();
     // A false return leaves all motor interfaces untouched. The enclosing FSM
@@ -35,7 +44,8 @@ public:
     bool stepLocal(double dt, const Eigen::Vector3d& commandBody);
     bool stepHybrid(double dt, const Eigen::Vector3d& commandBody, const Eigen::Vector3d& positionWorld,
                     const Eigen::Vector3d& velocityWorld, double yawWorld,
-                    std::int64_t gaitElapsedNs, const WaveGenerator& wave);
+                    std::int64_t gaitElapsedNs, const WaveGenerator& wave,
+                    sysu219::wbc::FloatingBaseModel* geometry = nullptr);
 
 private:
     struct Impl;

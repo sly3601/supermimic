@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Eigen/Core>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -9,6 +10,22 @@
 // Leg order is FR, FL, RR, RL. Position and velocity refer to the foot-link centers.
 class LocalGaitReference {
 public:
+    explicit LocalGaitReference(double nominal_x_offset = 0., bool direct_command = false)
+        : nominal_x_offset_(nominal_x_offset), direct_command_(direct_command) {}
+
+    static constexpr double nominalZ() { return kNominalZ; }
+    double nominalMidpointX() const { return 0.5 * (kFrontX + kRearX) + nominal_x_offset_; }
+
+    std::array<float, 26> standingReference() const {
+        std::array<float, 26> reference{};
+        for (std::size_t leg = 0; leg < kFeet.size(); ++leg) {
+            reference[2 + 3 * leg] = static_cast<float>(kFeet[leg].x + nominal_x_offset_);
+            reference[3 + 3 * leg] = static_cast<float>(kFeet[leg].y);
+            reference[4 + 3 * leg] = static_cast<float>(kNominalZ);
+        }
+        return reference;
+    }
+
     void reset() {
         phase_ = kHalfCycle;
         filtered_command_.setZero();
@@ -40,16 +57,21 @@ private:
     std::array<float, 26> plan(const Eigen::Vector3d& command_body, double angle,
                                const std::array<int, 4>& next_contact, const std::array<double, 4>& next_phase,
                                double sample_interval, double stance_time, double swing_time) {
-        const double alpha = -std::expm1(-sample_interval / kCommandTimeConstant);
-        filtered_command_ += alpha * (command_body - filtered_command_);
+        if (direct_command_) {
+            filtered_command_ = command_body;
+        } else {
+            const double alpha = -std::expm1(-sample_interval / kCommandTimeConstant);
+            filtered_command_ += alpha * (command_body - filtered_command_);
+        }
 
         std::array<float, 26> reference{};
         reference[0] = static_cast<float>(std::sin(angle));
         reference[1] = static_cast<float>(std::cos(angle));
         for (std::size_t leg = 0; leg < kFeet.size(); ++leg) {
             const FootCenter& foot = kFeet[leg];
+            const double foot_x = foot.x + nominal_x_offset_;
             const double vx = filtered_command_.x() - filtered_command_.z() * foot.y;
-            const double vy = filtered_command_.y() + filtered_command_.z() * foot.x;
+            const double vy = filtered_command_.y() + filtered_command_.z() * foot_x;
             const double u = next_phase[leg];
             double offset, speed;
             double z = kNominalZ, vz = 0.0;
@@ -66,7 +88,7 @@ private:
                 vz = 0.5 * kTau * kHeight / swing_time * std::sin(kTau * u);
             }
             const std::size_t index = 3 * leg;
-            reference[2 + index] = static_cast<float>(foot.x + vx * offset);
+            reference[2 + index] = static_cast<float>(foot_x + vx * offset);
             reference[3 + index] = static_cast<float>(foot.y + vy * offset);
             reference[4 + index] = static_cast<float>(z);
             reference[14 + index] = static_cast<float>(vx * speed);
@@ -100,4 +122,6 @@ private:
 
     int phase_ = kHalfCycle;
     Eigen::Vector3d filtered_command_ = Eigen::Vector3d::Zero();
+    double nominal_x_offset_;
+    bool direct_command_;
 };

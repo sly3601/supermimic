@@ -5,6 +5,7 @@
 
 #ifndef KEYBOARDINPUT_H
 #define KEYBOARDINPUT_H
+#include <array>
 #include <chrono>
 #include <rclcpp/rclcpp.hpp>
 #include <control_input_msgs/msg/inputs.hpp>
@@ -22,7 +23,17 @@ public:
 
 private:
     using Clock = std::chrono::steady_clock;
-    float heldFraction(Clock::time_point now) const;
+
+    struct AxisMotion {
+        bool positive_held = false;
+        bool negative_held = false;
+        Clock::time_point changed_at{};
+        float start_fraction = 0.0f;
+
+        int direction() const;
+        float fraction(Clock::time_point now) const;
+        void setKeys(bool positive, bool negative, Clock::time_point now);
+    };
 
     control_input_msgs::msg::Inputs inputs_;
     rclcpp::Publisher<control_input_msgs::msg::Inputs>::SharedPtr publisher_;
@@ -30,10 +41,8 @@ private:
     rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr trotting_frames_;
     Clock::time_point last_trotting_frame_{};
     Clock::time_point clear_command_at_{};
-    Clock::time_point pressed_at_{};
-    Clock::time_point released_at_{};
-    int direction_ = 0;
-    float released_fraction_ = 0.0f;
+    bool flat_v1_ = false;
+    std::array<AxisMotion, 3> motion_axes_{};
 };
 
 

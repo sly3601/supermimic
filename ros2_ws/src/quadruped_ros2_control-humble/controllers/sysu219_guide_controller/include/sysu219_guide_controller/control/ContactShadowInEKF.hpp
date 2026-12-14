@@ -24,6 +24,8 @@ public:
         double confirm_off_s = 0.020;
         bool write_csv = true;
         bool serve_odometry = false; // 只有启动时选中本实例才允许输出控制状态。
+        bool serve_contact_snapshot = false; // 独立只读接触，不选择里程计。
+        bool contact_snapshot_only = false; // 仅接触时复用主估计器快照，不再积分影子里程计。
     };
     ContactShadowInEKF(const std::vector<std::string>& joint_names,
                       const std::vector<std::string>& foot_names,
@@ -40,6 +42,7 @@ public:
                 bool fixed_stance_prior, bool reference_ready) noexcept;
     bool selectForControl(const rclcpp::Time& time, Estimator& estimator) noexcept;
     bool controlContact(const rclcpp::Time& time, ContactObservation& observation) const noexcept;
+    bool shadowContact(const rclcpp::Time& time, ContactObservation& observation) noexcept;
 
 private:
     class Impl;
