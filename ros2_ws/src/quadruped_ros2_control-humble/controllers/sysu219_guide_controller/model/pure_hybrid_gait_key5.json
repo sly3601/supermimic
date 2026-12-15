@@ -1,6 +1,6 @@
 {
-  "checkpoint": "model_13450.pt",
-  "checkpoint_sha256": "d9ac881270e6d689495208c6e95f73ef5af2a92d7ef8df4b406fc853e7439364",
+  "checkpoint": "model_24475.pt",
+  "checkpoint_sha256": "b7eab18f9b1f5a0ad5a91c0e4b317a3fd7f6ca3afa8eb6dcc487d81ad9b680c6",
   "contract": {
     "id": "sysu219.supermimic_flat76_history10.v1",
     "observation_width": 760,
@@ -154,8 +154,8 @@
     "policy_algorithm": "SuperMimic"
   },
   "contract_sha256": "01a184396f9455c30fb39b2ae5cc4a1ee6a4fd92afd5f543e49aeb35e4c29ea3",
-  "onnx_sha256": "59a627b443a6a9ce6d62ac1931aba2baa18347be05ec9c546231b5d522498abf",
-  "onnx_reference_vs_torch_max_abs": 7.271766662597656e-06,
-  "run": "flat-v1-history10-physics-resume-2026-12-14_17-52-03_320292",
+  "onnx_sha256": "43ecf9d9d991b2a91ef9266bd8e7a42b670d457068589e4d77f6e28771b86284",
+  "onnx_reference_vs_torch_max_abs": 2.9087066650390625e-05,
+  "run": "flat-v1-history10-physics-resume-2026-12-15_04-57-44_849743",
   "keyboard_slot": 5
 }
