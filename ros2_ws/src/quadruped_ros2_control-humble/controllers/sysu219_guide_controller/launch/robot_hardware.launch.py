@@ -147,6 +147,13 @@ def launch_setup(context):
         after_success(joints, imu), after_success(imu, guide),
         publisher, manager, joints, TimerAction(period=8.0, actions=[rviz]),
     ]
+    if flat_v1:
+        # Independent observer only. No controller or spawner depends on its lifecycle.
+        root = install.parent.parent if install.parent.name == 'ros2_ws' else install.parent
+        recorder = root / 'flight_logs' / 'record_slot5.py'
+        actions.append(ExecuteProcess(
+            cmd=[sys.executable, '-Bu', str(recorder)], name='slot5_passive_capture', output='screen',
+        ))
     if kind == 'hybrid':
         # Resolve the source next to a symlinked launch file, plus regular package installs.
         script = Path(__file__).resolve().parents[1] / 'scripts' / 'capture_hybrid_hold.py'
