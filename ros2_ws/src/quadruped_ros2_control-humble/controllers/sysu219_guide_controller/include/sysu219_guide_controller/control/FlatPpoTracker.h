@@ -28,6 +28,7 @@ public:
     bool readFilteredHorizontalVelocity(Eigen::Vector2d& headingVelocity) const;
     bool usesEqualHybridPhases() const;
     static constexpr double kFlatV1SpeedLimit = 0.20;  // Untagged /trotting_motion_input.
+    static constexpr std::int64_t kFlatV1ControlNs = 4'000'000;
     bool usesFlatV1() const;
     const std::array<int, 4>& plannedContactPreview() const;
     bool readAttitudeTrimInput(bool hardware, sysu219_guide_controller::BodyAttitudeTrim::Input& input) const;
@@ -44,7 +45,7 @@ public:
     bool stepLocal(double dt, const Eigen::Vector3d& commandBody);
     bool stepHybrid(double dt, const Eigen::Vector3d& commandBody, const Eigen::Vector3d& positionWorld,
                     const Eigen::Vector3d& velocityWorld, double yawWorld,
-                    std::int64_t gaitElapsedNs, const WaveGenerator& wave,
+                    std::int64_t gaitElapsedNs, std::int64_t hostElapsedNs, const WaveGenerator& wave,
                     sysu219::wbc::FloatingBaseModel* geometry = nullptr);
 
 private:

@@ -26,6 +26,7 @@ namespace {
 constexpr double kPeriod = 0.02;
 constexpr double kControllerPeriod = 0.004;
 constexpr std::int64_t kPolicyPeriodNs = 20'000'000, kControllerPeriodNs = 4'000'000;
+static_assert(kPolicyPeriodNs == 5 * FlatPpoTracker::kFlatV1ControlNs);
 constexpr double kSecondsPerNanosecond = 1.0e-9;
 constexpr double kTargetTimeConstant = 0.010;
 constexpr double kHybridOdometryTimeConstant = 1.0;
@@ -428,7 +429,8 @@ struct FlatPpoTracker::Impl {
         const Eigen::Vector3d& position;
         const Eigen::Vector3d& velocity;
         double yaw;
-        std::int64_t elapsed_ns;
+        std::int64_t elapsed_ns;       // Shared gait phase, counted in controller ticks for V1.
+        std::int64_t host_elapsed_ns;  // Actual time since entry, for the filter and watchdog.
         const WaveGenerator& wave;
         sysu219::wbc::FloatingBaseModel* geometry;
     };
@@ -679,8 +681,8 @@ struct FlatPpoTracker::Impl {
                 ((hybrid_velocity || hybrid_velocity_only) && !hybrid->velocity.allFinite()) ||
                 (hybrid_filtered_odometry && !hybrid->velocity.head<2>().allFinite()) ||
                 !std::isfinite(hybrid->yaw) || hybrid->elapsed_ns < 0 ||
-                (!started && hybrid->elapsed_ns != 0) ||
-                (started && hybrid->elapsed_ns < previousHybridHostNs))) {
+                (!started && (hybrid->elapsed_ns != 0 || hybrid->host_elapsed_ns != 0)) ||
+                (started && hybrid->host_elapsed_ns < previousHybridHostNs))) {
             throw std::runtime_error("Invalid hybrid odometry or shared gait time");
         }
         if (hybrid && !started) {
@@ -697,8 +699,13 @@ struct FlatPpoTracker::Impl {
         double hostInterval = kControllerPeriod;
         if (policy.filtered_targets) {
             if (hybrid && started) {
-                if (hybrid->elapsed_ns < nextHybridHostNs) return;
-                hostInterval = (hybrid->elapsed_ns - previousHybridHostNs) * kSecondsPerNanosecond;
+                // V1 gets exactly one filter update per guide callback. Keep
+                // the measured interval and never replay a missed callback.
+                const auto intervalNs = hybrid->host_elapsed_ns - previousHybridHostNs;
+                if (flat_v1 && (intervalNs <= 0 || intervalNs > kPolicyPeriodNs))
+                    throw std::runtime_error("Invalid flat V1 controller clock interval");
+                if (!flat_v1 && hybrid->host_elapsed_ns < nextHybridHostNs) return;
+                hostInterval = intervalNs * kSecondsPerNanosecond;
             } else if (started) {
                 sinceHostTick += dt;
                 if (sinceHostTick + 1.e-12 < kControllerPeriod) return;
@@ -773,15 +780,17 @@ struct FlatPpoTracker::Impl {
             obs[49] = static_cast<float>(std::cos(phase));
         }
         if (hybrid) {
-            elapsed = hybrid->elapsed_ns * kSecondsPerNanosecond;
-            previousHybridHostNs = hybrid->elapsed_ns;
-            nextHybridHostNs = (hybrid->elapsed_ns / kControllerPeriodNs + 1) * kControllerPeriodNs;
+            elapsed = hybrid->host_elapsed_ns * kSecondsPerNanosecond;
+            previousHybridHostNs = hybrid->host_elapsed_ns;
+            if (!flat_v1)
+                nextHybridHostNs = (hybrid->host_elapsed_ns / kControllerPeriodNs + 1) * kControllerPeriodNs;
         } else if (started) {
             const double tick = policy.filtered_targets ? kControllerPeriod : dt;
             elapsed += tick;
             sinceInference += tick;
         }
-        const bool inferenceDue = hybrid ? hybrid->elapsed_ns >= nextHybridPolicyNs
+        const bool inferenceDue = flat_v1 ? hybrid->elapsed_ns % kPolicyPeriodNs == 0
+                                : hybrid ? hybrid->elapsed_ns >= nextHybridPolicyNs
                                          : !started || sinceInference + 1.e-12 >= kPeriod;
         if (smooth && inferenceDue) {
             const auto reference = smoothReference.step(*measurement, bounded);
@@ -792,7 +801,7 @@ struct FlatPpoTracker::Impl {
             const double interval = started
                 ? (hybrid->elapsed_ns - previousHybridPolicyNs) * kSecondsPerNanosecond : kPeriod;
             if (flat_v1) {
-                const auto policy_ns = (hybrid->elapsed_ns / kPolicyPeriodNs) * kPolicyPeriodNs;
+                const auto policy_ns = hybrid->elapsed_ns;
                 const auto attitude = rot.normalized();
                 const Eigen::Vector3d forward = attitude * Eigen::Vector3d::UnitX();
                 const Eigen::Vector3d gyro(imu[4]->get_value(), imu[5]->get_value(), imu[6]->get_value());
@@ -918,7 +927,8 @@ struct FlatPpoTracker::Impl {
                 std::copy(reference.begin(), reference.end(), obs.begin() + kProprioceptionWidth);
             }
             previousHybridPolicyNs = hybrid->elapsed_ns;
-            nextHybridPolicyNs = (hybrid->elapsed_ns / kPolicyPeriodNs + 1) * kPolicyPeriodNs;
+            if (!flat_v1)
+                nextHybridPolicyNs = (hybrid->elapsed_ns / kPolicyPeriodNs + 1) * kPolicyPeriodNs;
         } else if (local && inferenceDue) {
             const auto reference = localReference.step(bounded);
             std::copy(reference.begin(), reference.end(), obs.begin() + kProprioceptionWidth);
@@ -1080,11 +1090,12 @@ bool FlatPpoTracker::stepLocal(double dt, const Eigen::Vector3d& cmd) {
 
 bool FlatPpoTracker::stepHybrid(double dt, const Eigen::Vector3d& cmd, const Eigen::Vector3d& positionWorld,
                                const Eigen::Vector3d& velocityWorld, double yawWorld,
-                               std::int64_t gaitElapsedNs, const WaveGenerator& wave,
+                               std::int64_t gaitElapsedNs, std::int64_t hostElapsedNs, const WaveGenerator& wave,
                                sysu219::wbc::FloatingBaseModel* geometry) {
     if (!ready() || impl_->mode != Mode::HybridGait) return false;
     try {
-        const Impl::HybridMeasurement measurement{positionWorld, velocityWorld, yawWorld, gaitElapsedNs, wave, geometry};
+        const Impl::HybridMeasurement measurement{
+            positionWorld, velocityWorld, yawWorld, gaitElapsedNs, hostElapsedNs, wave, geometry};
         impl_->update(dt, nullptr, cmd, Eigen::Matrix<double, 3, 4>::Zero(),
                       Eigen::Matrix<int, 4, 1>::Zero(), 0., nullptr, &measurement);
         return true;

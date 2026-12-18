@@ -326,9 +326,14 @@ void StateTrotting::updateSynchronizedGaitClock(const rclcpp::Time& time, const 
     // State estimation and both gait paths sample the same first trotting tick.
     if (first_) gait_start_ns_ = time.nanoseconds();
     gait_elapsed_ns_ = std::max<std::int64_t>(0, time.nanoseconds() - gait_start_ns_);
+    const bool flat_v1 = active_tracker_ && active_tracker_->usesFlatV1();
+    // The guide is already scheduled at 250 Hz. Use one shared tick for the
+    // wave, contact preview and actor, even if a callback arrives a few us early.
+    gait_phase_ns_ = flat_v1 ? (first_ ? 0 : gait_phase_ns_ + FlatPpoTracker::kFlatV1ControlNs)
+                             : gait_elapsed_ns_;
     auto& wave = *components_.wave_generator_;
-    wave.updateSynchronizedTrot(gait_elapsed_ns_, period.seconds());
-    if (active_tracker_ && active_tracker_->usesFlatV1()) {
+    wave.updateSynchronizedTrot(gait_phase_ns_, period.seconds());
+    if (flat_v1) {
         // A swing is only allowed if the preceding policy preview latched it.
         const auto& preview = active_tracker_->plannedContactPreview();
         for (std::size_t leg = 0; leg < preview.size(); ++leg) {
@@ -504,7 +509,7 @@ void StateTrotting::run(const rclcpp::Time& time, const rclcpp::Duration& period
             auto* geometry = active_tracker_->usesFlatV1() && components_.robot_model_
                 ? components_.robot_model_->wbc_model_.get() : nullptr;
             if (!active_tracker_->stepHybrid(dt, requestedVelocityBody(), position, velocity,
-                                             yaw, gait_elapsed_ns_, wave, geometry)) {
+                                             yaw, gait_phase_ns_, gait_elapsed_ns_, wave, geometry)) {
                 fail("hybrid gait actor rejected synchronized phase, odometry or action");
                 return;
             }

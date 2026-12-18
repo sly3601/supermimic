@@ -129,7 +129,7 @@ private:
     double yaw_goal_ = 0.0, yaw_rate_goal_ = 0.0;
     double entry_height_ = 0.0, initial_height_ = 0.0, height_elapsed_ = 0.0;
     double last_plan_s_ = -1.0, last_tick_s_ = -1.0;
-    std::int64_t gait_start_ns_ = 0, gait_elapsed_ns_ = 0;
+    std::int64_t gait_start_ns_ = 0, gait_elapsed_ns_ = 0, gait_phase_ns_ = 0;
     RotMat rotation_;
     Vec3 gyro_, raw1_, raw2_, filtered1_, filtered2_;
     VecInt4 contact_, last_plan_contact_;
