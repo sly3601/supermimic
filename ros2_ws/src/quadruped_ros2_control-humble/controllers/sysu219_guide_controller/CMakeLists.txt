@@ -86,7 +86,6 @@ add_library(${PROJECT_NAME} SHARED
         src/debug/foot_marker_publisher.cpp
 
         src/control/RLPolicy.cpp
-        src/control/BodyAttitudeTrim.cpp
         src/control/FlatPpoTracker.cpp
         src/FSM/StateRLWalk.cpp
 

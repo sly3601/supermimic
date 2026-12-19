@@ -46,7 +46,7 @@ constexpr std::array<double, 12> kLevelFixedstandPose{
     -1.453994486517, -1.453994486517, -1.380859671511, -1.380859671511,
 };
 // Index of each FR/FL/RR/RL leg in the actor's FL/FR/RL/RR ordering.
-constexpr std::array<std::size_t, 4> kTrimLegToActor{1, 0, 3, 2};
+constexpr std::array<std::size_t, 4> kActorLegToGait{1, 0, 3, 2};
 std::array<double, 2> ppoEffortBounds(double speed) {
     return {std::clamp(200. * (-1. - speed / 22.), -100., 0.),
             std::clamp(200. * ( 1. - speed / 22.), 0., 100.)};
@@ -808,7 +808,7 @@ struct FlatPpoTracker::Impl {
                 sysu219::wbc::Vec12 joints_leg_major;
                 double nominal_error = 0.0;
                 for (std::size_t j = 0; j < q.size(); ++j) {
-                    joints_leg_major[3 * kTrimLegToActor[j % 4] + j / 4] = q[j];
+                    joints_leg_major[3 * kActorLegToGait[j % 4] + j / 4] = q[j];
                     nominal_error = std::max(nominal_error, std::abs(q[j] - nominalPose[j]));
                 }
                 double heading_com_x = std::numeric_limits<double>::quiet_NaN();
@@ -980,6 +980,7 @@ struct FlatPpoTracker::Impl {
             joints[j].vel->set_value(0.);
             joints[j].kp->set_value(commands[j].kp);
             joints[j].kd->set_value(commands[j].kd);
+            // Flat V1 uses joint PD only, including ticks between Actor updates.
             joints[j].effort->set_value(0.);
         }
         started = true;
@@ -1113,40 +1114,7 @@ const std::array<int, 4>& FlatPpoTracker::plannedContactPreview() const {
     return impl_->standardTrotReference.previewContacts();
 }
 
-bool FlatPpoTracker::readAttitudeTrimInput(bool hardware,
-        sysu219_guide_controller::BodyAttitudeTrim::Input& input) const {
-    if (!ready() || !impl_->flat_v1 || !impl_->walk_heading_latched) return false;
-    const auto& imu = impl_->imu;
-    const Eigen::Quaterniond attitude(imu[0]->get_value(), imu[1]->get_value(),
-                                      imu[2]->get_value(), imu[3]->get_value());
-    const Eigen::Vector3d gyro(imu[4]->get_value(), imu[5]->get_value(), imu[6]->get_value());
-    if (!attitude.coeffs().allFinite() || attitude.norm() < 0.5 || attitude.norm() > 1.5 ||
-        !gyro.allFinite()) return false;
-    input.body_to_world = attitude.normalized().toRotationMatrix();
-    input.reference_to_world = Eigen::AngleAxisd(impl_->walk_heading, Eigen::Vector3d::UnitZ()).toRotationMatrix();
-    input.angular_velocity_world = input.body_to_world * gyro;
-    input.reference_angular_velocity_world.z() = impl_->standardTrotReference.policyCommand().z();
-    for (std::size_t leg = 0; leg < input.feet.size(); ++leg) {
-        auto& foot = input.feet[leg];
-        for (std::size_t axis = 0; axis < 3; ++axis) {
-            const auto& joint = impl_->joints[4 * axis + kTrimLegToActor[leg]];
-            const double speed = joint.dq->get_value();
-            const auto [lower, upper] = ppoEffortBounds(speed);
-            const double kp = joint.kp->get_value();
-            // 真机给 MIT 编码误差和下个控制周期的位置变化留出余量。
-            const double reserve = hardware ? 1.0 + kp * std::abs(speed) * kControllerPeriod : 0.0;
-            foot.effort_lower(axis) = std::min(0.0, lower + reserve);
-            foot.effort_upper(axis) = std::max(0.0, upper - reserve);
-            foot.pd_effort(axis) = kp * (joint.pos->get_value() - joint.q->get_value()) +
-                joint.kd->get_value() * (joint.vel->get_value() - speed);
-        }
-    }
-    return true;
-}
-
-void FlatPpoTracker::writeAttitudeTrimEffort(
-        const sysu219_guide_controller::BodyAttitudeTrim::FeetMatrix& effort) {
-    for (std::size_t leg = 0; leg < kTrimLegToActor.size(); ++leg)
-        for (std::size_t axis = 0; axis < 3; ++axis)
-            impl_->joints[4 * axis + kTrimLegToActor[leg]].effort->set_value(effort(axis, leg));
+void FlatPpoTracker::clearFeedforward() {
+    if (!impl_ || !impl_->flat_v1) return;
+    for (auto& joint : impl_->joints) joint.effort->set_value(0.);
 }

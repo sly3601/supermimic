@@ -40,7 +40,7 @@ public:
         if (!requested_command.isZero(0.0)) last_motion_ = requested_command;
         if (moving || policy_ns > recovery_deadline_ns_) recovery_steps_left_ = 0;
         if (!moving && was_moving_) {
-            recovery_steps_left_ = 2;
+            recovery_steps_left_ = 0;  // Slot 5 finishes the active swing without corrective steps.
             recovery_deadline_ns_ = policy_ns + 1'500'000'000;
         }
         was_moving_ = moving;

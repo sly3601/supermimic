@@ -2,8 +2,6 @@
 
 #include "sysu219_guide_controller/control/SmoothGaitReference.h"
 
-#include "sysu219_guide_controller/control/BodyAttitudeTrim.hpp"
-
 #include <Eigen/Core>
 #include <array>
 #include <cstdint>
@@ -31,8 +29,7 @@ public:
     static constexpr std::int64_t kFlatV1ControlNs = 4'000'000;
     bool usesFlatV1() const;
     const std::array<int, 4>& plannedContactPreview() const;
-    bool readAttitudeTrimInput(bool hardware, sysu219_guide_controller::BodyAttitudeTrim::Input& input) const;
-    void writeAttitudeTrimEffort(const sysu219_guide_controller::BodyAttitudeTrim::FeetMatrix& effort);
+    void clearFeedforward();
     double hybridLateralSpeedLimit() const;
     void reset();
     // A false return leaves all motor interfaces untouched. The enclosing FSM

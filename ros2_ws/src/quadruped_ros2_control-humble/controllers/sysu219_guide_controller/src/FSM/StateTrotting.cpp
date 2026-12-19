@@ -4,8 +4,6 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
-#include <stdexcept>
-#include <rcl_interfaces/msg/parameter_descriptor.hpp>
 #include <string>
 #include <utility>
 #include <geometry_msgs/msg/point.hpp>
@@ -30,56 +28,6 @@ constexpr std::size_t kVelocityLabelCapacity = 160;
 constexpr std::size_t kYawArcSegments = 12;
 using VelocityMarker = visualization_msgs::msg::Marker;
 using VelocityMarkers = visualization_msgs::msg::MarkerArray;
-
-using Trim = sysu219_guide_controller::BodyAttitudeTrim;
-constexpr Trim::Gains kV3TrimGainLimit{12.0, 58.0, 5.0, 18.5, 46.5, 13.5};
-
-void limitV3TrimToTraining(Trim::Config& config, double gain_multiplier) {
-    for (std::size_t axis = 0; axis < 3; ++axis) {
-        config.attitude_kp(axis) = std::min(config.attitude_kp(axis), gain_multiplier * kV3TrimGainLimit[axis]);
-        config.rate_kd(axis) = std::min(config.rate_kd(axis), gain_multiplier * kV3TrimGainLimit[axis + 3]);
-    }
-    config.max_moment_nm = std::min(config.max_moment_nm, 40.0);
-    config.max_delta_force_n = std::min(config.max_delta_force_n, 40.0);
-    config.max_delta_force_rate_n_per_s = std::min(config.max_delta_force_rate_n_per_s, 250.0);
-    config.max_effort_nm = std::min(config.max_effort_nm, 20.5);
-    config.max_effort_rate_nm_per_s = std::min(config.max_effort_rate_nm_per_s, 100.0);
-    config.friction = std::min(config.friction, 0.28);
-    config.min_normal_n = std::max(config.min_normal_n, 15.0);
-}
-
-sysu219_guide_controller::BodyAttitudeTrim::Config readAttitudeTrimConfig(
-        rclcpp_lifecycle::LifecycleNode& node) {
-    sysu219_guide_controller::BodyAttitudeTrim::Config config;
-    rcl_interfaces::msg::ParameterDescriptor descriptor;
-    descriptor.dynamic_typing = true;  // YAML 可用 10 或 10.0。
-    descriptor.read_only = true;
-    const auto read = [&](const char* key, double fallback, bool allow_zero = false) {
-        const std::string name = std::string("attitude_trim.") + key;
-        if (!node.has_parameter(name))
-            node.declare_parameter(name, rclcpp::ParameterValue(fallback), descriptor);
-        const auto parameter = node.get_parameter(name);
-        const double value = parameter.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER
-            ? static_cast<double>(parameter.as_int()) : parameter.as_double();
-        if (!std::isfinite(value) || value < 0.0 || (!allow_zero && value == 0.0))
-            throw std::invalid_argument("invalid value for " + name);
-        return value;
-    };
-    config.attitude_kp << read("kp_roll", config.attitude_kp.x(), true),
-                          read("kp_pitch", config.attitude_kp.y(), true),
-                          read("kp_yaw", config.attitude_kp.z(), true);
-    config.rate_kd << read("kd_roll", config.rate_kd.x(), true),
-                      read("kd_pitch", config.rate_kd.y(), true),
-                      read("kd_yaw", config.rate_kd.z(), true);
-    config.max_moment_nm = read("max_moment_nm", config.max_moment_nm);
-    config.friction = read("friction", config.friction);
-    config.min_normal_n = read("min_normal_n", config.min_normal_n);
-    config.max_delta_force_n = read("max_delta_force_n", config.max_delta_force_n);
-    config.max_delta_force_rate_n_per_s = read("max_delta_force_rate_n_per_s", config.max_delta_force_rate_n_per_s);
-    config.max_effort_nm = read("max_effort_nm", config.max_effort_nm);
-    config.max_effort_rate_nm_per_s = read("max_effort_rate_nm_per_s", config.max_effort_rate_nm_per_s);
-    return config;
-}
 
 double unwrapYaw(double yaw, double reference) {
     return reference + std::remainder(yaw - reference, 2.0 * kPi);
@@ -164,23 +112,14 @@ StateTrotting::StateTrotting(CtrlInterfaces& interfaces, CtrlComponent& componen
       active_tracker_(hybrid_gait_ ? nullptr : &tracker_),
       stand_(interfaces.node->get_parameter("stand_pos").as_double_array()) {
     if (tracker_.usesFlatV1()) {
-        attitude_trim_gazebo_ = interfaces.node->get_parameter("use_sim_time").as_bool() &&
-            interfaces.node->get_parameter("attitude_trim_gazebo").as_bool();
-        if (!components_.attitude_trim_hardware && !attitude_trim_gazebo_) {
-            RCLCPP_ERROR(interfaces.node->get_logger(), "V1 unavailable: missing attitude trim profile");
-        } else {
-            try {
-                auto config = readAttitudeTrimConfig(*interfaces.node);
-                limitV3TrimToTraining(config, 1.5);
-                attitude_trim_ = Trim(config);
-                flat_v1_wave_ = std::make_shared<WaveGenerator>(
-                    WaveGenerator::kLevelDiagonalTrotPeriod, WaveGenerator::kLevelDiagonalTrotStanceRatio,
-                    Vec4(0., 0.5, 0.5, 0.));
-                RCLCPP_INFO(interfaces.node->get_logger(),
-                    "SuperMimic V1 ready on key 5, obs[74] pitch 0 rad, Kp 260 / Kd 4.6, trim 250 Hz");
-            } catch (const std::exception& error) {
-                RCLCPP_ERROR(interfaces.node->get_logger(), "V1 disabled: %s", error.what());
-            }
+        try {
+            flat_v1_wave_ = std::make_shared<WaveGenerator>(
+                WaveGenerator::kLevelDiagonalTrotPeriod, WaveGenerator::kLevelDiagonalTrotStanceRatio,
+                Vec4(0., 0.5, 0.5, 0.));
+            RCLCPP_INFO(interfaces.node->get_logger(),
+                "SuperMimic V1 ready on key 5, obs[74] pitch 0 rad, Kp 260 / Kd 4.6, body feedforward disabled");
+        } catch (const std::exception& error) {
+            RCLCPP_ERROR(interfaces.node->get_logger(), "V1 disabled: %s", error.what());
         }
     } else if (hybrid_gait_ && tracker_.ready()) {
         for (std::size_t i = 0; i < hybrid_policy_keys_.size(); ++i) {
@@ -194,32 +133,6 @@ StateTrotting::StateTrotting(CtrlInterfaces& interfaces, CtrlComponent& componen
             }
             hybrid_trackers_[i] = std::move(slot);
         }
-    }
-    if (flat_v1_wave_) {
-        first_trim_effort_ = std::make_shared<std::atomic<double>>(0.0);
-        trim_report_ = interfaces.node->create_wall_timer(std::chrono::milliseconds(500),
-            [effort = first_trim_effort_, logger = interfaces.node->get_logger()] {
-                const double peak = effort->load(std::memory_order_relaxed);
-                if (peak > 0.0) {
-                    effort->store(-1.0, std::memory_order_relaxed);
-                    RCLCPP_INFO(logger, "[SuperMimic V1] 首帧非零姿态补偿，关节前馈峰值 %.3f N·m", peak);
-                }
-            });
-    }
-    if (attitude_trim_gazebo_) {
-        gazebo_trim_contacts_ = std::make_shared<realtime_tools::RealtimeBuffer<GazeboTrimContacts>>();
-        gazebo_trim_subscription_ = interfaces.node->create_subscription<Reference>(
-            "/sysu219/gazebo_trim_contacts", rclcpp::QoS(1).best_effort(),
-            [buffer = gazebo_trim_contacts_](const Reference& msg) {
-                GazeboTrimContacts sample;
-                if (msg.data.size() == 5 && std::isfinite(msg.data[0])) {
-                    sample.stamp_s = msg.data[0];
-                    sample.received_at = std::chrono::steady_clock::now();
-                    for (std::size_t leg = 0; leg < sample.contact.size(); ++leg)
-                        sample.contact[leg] = msg.data[leg + 1] == 1.0;
-                }
-                buffer->writeFromNonRT(sample);
-            });
     }
     motion_subscription_ = interfaces.node->create_subscription<control_input_msgs::msg::Inputs>(
         "/trotting_motion_input", rclcpp::QoS(1),
@@ -363,7 +276,6 @@ void StateTrotting::enter() {
     if (active_tracker_->usesFlatV1()) {
         components_.wave_generator_.swap(flat_v1_wave_);
         flat_v1_clock_active_ = true;
-        attitude_trim_.reset();
     }
     if (hybrid_gait_)
         RCLCPP_INFO(ctrl_interfaces_.node->get_logger(), "[HYBRID] entered with policy key %d, period %.3f s",
@@ -513,7 +425,6 @@ void StateTrotting::run(const rclcpp::Time& time, const rclcpp::Duration& period
                 fail("hybrid gait actor rejected synchronized phase, odometry or action");
                 return;
             }
-            if (active_tracker_->usesFlatV1()) updateAttitudeTrim(now, dt);
             recordCyclePose(position.head<2>(), yaw);
             if (active_tracker_->didInfer()) {
                 publishTrottingActive();
@@ -761,64 +672,16 @@ void StateTrotting::publishReference(double now, const Vec34& feet_body) {
     realtime_pub_->unlockAndPublish();
 }
 
-void StateTrotting::updateAttitudeTrim(double now, double dt) {
-    const auto start = std::chrono::steady_clock::now();
-    const auto& observed = components_.attitude_trim_contact;
-    const bool observer_ready = components_.attitude_trim_contact_ready;
-    GazeboTrimContacts truth;
-    if (gazebo_trim_contacts_) truth = *gazebo_trim_contacts_->readFromRT();
-    const bool truth_ready = truth.stamp_s >= 0.0 && truth.stamp_s <= now + 1e-9 &&
-        now - truth.stamp_s <= 0.020 && start - truth.received_at <= std::chrono::milliseconds(30);
-    Trim::Input input;
-    input.dt_s = dt;
-    input.prefer_roll_with_two_contacts = false;
-    const bool pose_ready = active_tracker_->readAttitudeTrimInput(components_.attitude_trim_hardware, input);
-    const bool calculate = pose_ready && observer_ready && (!attitude_trim_gazebo_ || truth_ready) &&
-        gait_elapsed_ns_ >= 500'000'000;
-    if (calculate) {
-        const auto& robot = *components_.robot_model_;
-        const auto& plan = components_.wave_generator_->contact_;
-        for (std::size_t leg = 0; leg < input.feet.size(); ++leg) {
-            auto& foot = input.feet[leg];
-            foot.supporting = observed.support_confirmed[leg] && plan(leg) &&
-                (!attitude_trim_gazebo_ || truth.contact[leg]) &&
-                robot.getJacobian(static_cast<int>(leg), attitude_trim_jacobian_);
-            if (!foot.supporting) continue;
-            foot.jacobian_body = attitude_trim_jacobian_.data.topRows<3>();
-            // With zero net force the moment is identical about the base or the CoM.
-            foot.position_from_com_world =
-                input.body_to_world * Vec3(robot.getFeet2BPositions(static_cast<int>(leg)).p.data);
-            foot.force_world = input.body_to_world * Eigen::Map<const Vec3>(observed.force_body_N[leg].data());
-        }
-    }
-    Trim::Result result;
-    if (calculate) result = attitude_trim_.step(input);
-    else attitude_trim_.reset();
-    const double compute_us = std::chrono::duration<double, std::micro>(
-        std::chrono::steady_clock::now() - start).count();
-    if (result.valid && compute_us <= 600.0) {
-        active_tracker_->writeAttitudeTrimEffort(result.effort);
-        if (first_trim_effort_ && first_trim_effort_->load(std::memory_order_relaxed) == 0.0) {
-            const double peak = result.effort.cwiseAbs().maxCoeff();
-            if (peak > 0.0) first_trim_effort_->store(peak, std::memory_order_relaxed);
-        }
-    } else {
-        active_tracker_->writeAttitudeTrimEffort(Trim::FeetMatrix::Zero());
-        if (compute_us > 600.0) attitude_trim_.reset();
-    }
-}
-
 void StateTrotting::fail(const char* reason) {
     if (active_tracker_ && active_tracker_->usesFlatV1())
-        active_tracker_->writeAttitudeTrimEffort(Trim::FeetMatrix::Zero());
+        active_tracker_->clearFeedforward();
     fault_ = true;
     RCLCPP_ERROR(ctrl_interfaces_.node->get_logger(), "[PPO_TROTTING] %s", reason);
 }
 
 void StateTrotting::exit() {
     if (flat_v1_clock_active_) {
-        active_tracker_->writeAttitudeTrimEffort(Trim::FeetMatrix::Zero());
-        attitude_trim_.reset();
+        active_tracker_->clearFeedforward();
         components_.wave_generator_.swap(flat_v1_wave_);
         flat_v1_clock_active_ = false;
     }

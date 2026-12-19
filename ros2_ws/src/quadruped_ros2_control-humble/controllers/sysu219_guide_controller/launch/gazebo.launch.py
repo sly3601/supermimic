@@ -170,11 +170,11 @@ def launch_setup(context, *args, **kwargs):
         launch_dir = policy_share / 'launch'
         profile = runpy.run_path(str(launch_dir / 'flat_v1_profile.py'))
         profile['require_flat_v1'](policy_share / 'model')
+        # Optional read-only foot contacts for flight_logs. V1 never uses them for actuation.
         plugin_path = Path(physics_debug_path).with_name('libsysu219_gazebo_trim_contact.so')
-        if not plugin_path.is_file():
-            raise RuntimeError(f'V1 仿真缺少姿态微调接触插件 {plugin_path}')
-        gazebo = ET.SubElement(root, 'gazebo')
-        ET.SubElement(gazebo, 'plugin', filename=str(plugin_path), name='sysu219_gazebo_trim_contact')
+        if plugin_path.is_file():
+            gazebo = ET.SubElement(root, 'gazebo')
+            ET.SubElement(gazebo, 'plugin', filename=str(plugin_path), name='sysu219_gazebo_trim_contact')
         for name in ('flat_v1.yaml', 'flat_v1_gazebo.yaml'):
             guide_policy_args.extend(['--param-file', str(launch_dir / name)])
     robot_description = ET.tostring(root, encoding='unicode')
