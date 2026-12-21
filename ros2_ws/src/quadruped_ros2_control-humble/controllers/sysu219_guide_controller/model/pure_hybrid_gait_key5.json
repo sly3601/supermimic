@@ -1,6 +1,9 @@
 {
-  "checkpoint": "model_17875.pt",
-  "checkpoint_sha256": "3dd1dc99d84c09f74ac2eac5c1e249d6d1d2ca310980aaa9c08b07a44ed4963c",
+  "checkpoint": "model_9000.pt",
+  "checkpoint_sha256": "4445f938890232cbb22d4eb4995a6e1eb872ea774c2b732400e2de6f31cfd0cc",
+  "run": "Run-001",
+  "iteration": 9000,
+  "git_commit": "1cf939d6aac17135124d1edd5a84fd69588106eb",
   "contract": {
     "id": "sysu219.supermimic_flat76_history10.v1",
     "observation_width": 760,
@@ -154,15 +157,13 @@
     "policy_algorithm": "SuperMimic"
   },
   "contract_sha256": "01a184396f9455c30fb39b2ae5cc4a1ee6a4fd92afd5f543e49aeb35e4c29ea3",
-  "onnx_sha256": "befd9bd1800bf29dbd23da18c50aeaf0fa385d7d9ce9213cf59f67de289959c6",
-  "onnx_reference_vs_torch_max_abs": 6.079673767089844e-06,
-  "run": "flat-v1-history1-physics-resume-2026-12-19_11-30-22_294342",
-  "keyboard_slot": 5,
-  "actor_contract_id": "sysu219.supermimic_flat76_single.v1",
-  "actor_contract_sha256": "26ceac9be92870e642ade90bd70caf00b0b12c0d60006bd94701113a66cf036b",
-  "actor_history_length": 1,
-  "actor_input_slice": [
-    684,
-    760
-  ]
+  "onnx_sha256": "ec78c5115a92371d3899bbe360c59acd4c936007a531e1306e9985be4d21eba4",
+  "onnx_reference_vs_torch_max_abs": 6.854534149169922e-07,
+  "training_stop_recovery_steps": 0,
+  "training_heading_target": "first post-entry IMU heading plus integrated raw yaw rate",
+  "actor_contract_id": "sysu219.supermimic.run001.v1",
+  "actor_contract_sha256": "f3b0e7d97c212c60f89ee0b6341e538ba08c73d4fb7e3f4235de4eca72973918",
+  "actor_history_length": 10,
+  "source_onnx_sha256": "e32cb68f463b4d36a9fff2d9630bf1255d8b89200d7af0c23a2b5295df9bf0c4",
+  "keyboard_slot": 5
 }
