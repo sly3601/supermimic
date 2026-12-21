@@ -1,9 +1,9 @@
 {
-  "checkpoint": "model_9000.pt",
-  "checkpoint_sha256": "4445f938890232cbb22d4eb4995a6e1eb872ea774c2b732400e2de6f31cfd0cc",
-  "run": "Run-001",
-  "iteration": 9000,
-  "git_commit": "1cf939d6aac17135124d1edd5a84fd69588106eb",
+  "checkpoint": "model_12000.pt",
+  "checkpoint_sha256": "1e72d0e680c14ffc5fbdc01d2111b66b13ca38a4ca4337d6d990c22ba780cd6f",
+  "run": "Run-002",
+  "iteration": 12000,
+  "git_commit": "afb511ac92ceb4c585479e32a6147793fd62da7f",
   "contract": {
     "id": "sysu219.supermimic_flat76_history10.v1",
     "observation_width": 760,
@@ -157,13 +157,13 @@
     "policy_algorithm": "SuperMimic"
   },
   "contract_sha256": "01a184396f9455c30fb39b2ae5cc4a1ee6a4fd92afd5f543e49aeb35e4c29ea3",
-  "onnx_sha256": "ec78c5115a92371d3899bbe360c59acd4c936007a531e1306e9985be4d21eba4",
-  "onnx_reference_vs_torch_max_abs": 6.854534149169922e-07,
+  "onnx_sha256": "8fe2cec462bc78d4f386a4ae46dc84c392cd662a8245acfa2421bf2a7ddd3d71",
+  "onnx_reference_vs_torch_max_abs": 1.2665987014770508e-06,
   "training_stop_recovery_steps": 0,
   "training_heading_target": "first post-entry IMU heading plus integrated raw yaw rate",
   "actor_contract_id": "sysu219.supermimic.run001.v1",
   "actor_contract_sha256": "f3b0e7d97c212c60f89ee0b6341e538ba08c73d4fb7e3f4235de4eca72973918",
   "actor_history_length": 10,
-  "source_onnx_sha256": "e32cb68f463b4d36a9fff2d9630bf1255d8b89200d7af0c23a2b5295df9bf0c4",
+  "source_onnx_sha256": "d1bdba999c945d259156ef214bf0149b375d93bc29acfbca4a53f8666c89a1d0",
   "keyboard_slot": 5
 }
