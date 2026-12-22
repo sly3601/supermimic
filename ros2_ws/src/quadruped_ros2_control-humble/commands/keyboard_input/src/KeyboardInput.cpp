@@ -50,8 +50,8 @@ public:
         layout->addWidget(new QLabel(QStringLiteral("W/S 前后   Z/C 左右   A/D 转向"), this));
         layout->addWidget(new QLabel(QStringLiteral("支持组合键的策略可同时控制三轴，各轴长按 3 秒到上限"), this));
         layout->addWidget(new QLabel(QStringLiteral("1 被动   2 固定姿态   8 趴下   空格清零"), this));
-        layout->addWidget(new QLabel(QStringLiteral("3 / 4 / 6 / 7 / 9  旧步态（hybrid）"), this));
-        layout->addWidget(new QLabel(QStringLiteral("5  SuperMimic 平地行走（flat_v1，站稳后选择）"), this));
+        layout->addWidget(new QLabel(QStringLiteral("真机平地   4 C-14200     5 S-14450     2 回固定站姿"), this));
+        layout->addWidget(new QLabel(QStringLiteral("Gazebo 平地 5     旧步态 hybrid 3 / 4 / 6 / 7 / 9"), this));
         refreshStatus();
     }
 
@@ -142,7 +142,7 @@ void KeyboardInput::press(int key, bool repeat) {
         stopMotion();
         last_trotting_frame_ = {};
         inputs_ = control_input_msgs::msg::Inputs{};
-        flat_v1_ = command == 5;
+        flat_v1_ = command == 4 || command == 5;
         inputs_.command = command;
         publisher_->publish(inputs_);
         clear_command_at_ = Clock::now() + std::chrono::milliseconds(20);

@@ -88,6 +88,41 @@ def after_success(process, next_process):
     return RegisterEventHandler(OnProcessExit(target_action=process, on_exit=handle_exit))
 
 
+
+# Physical keys, checkpoint and deployed ONNX hashes. Both use the unchanged flat_v1 ABI.
+RUN005 = {
+    'C-14200': (
+        '653f65b88c9b9ae38437805a60a30701caa4556c3eabc4c2e6fcf784e03b9224',
+        'f92db61b0cd01b7332f1cde403576fb338a6693b809f022e26f6f0fb2d908bd2'),
+    'S-14450': (
+        '7035e8f4dc1f0d9cd953cd8a015bd72068252376222496e946523d20ba7ec1ba',
+        '3f55ad19c9b5675cb8d2aa248380df533903e20af246b9832db077ec6ca78efc'),
+}
+
+
+def require_run005(share, install):
+    profile = runpy.run_path(str(share / 'launch' / 'flat_v1_profile.py'))
+    for label, (checkpoint, onnx) in RUN005.items():
+        folder = share / 'model' / 'run005' / label
+        profile['require_flat_v1'](folder)
+        info = json.loads((folder / 'pure_hybrid_gait_key5.json').read_text())
+        if (info['checkpoint_sha256'] != checkpoint or info['onnx_sha256'] != onnx or
+                info['actor_history_length'] != 10):
+            raise RuntimeError(f'{label} 的模型身份或历史长度不符')
+    guide = 'sysu219_guide_controller'
+    plugin = Path(get_package_prefix(guide)) / 'lib' / guide / ('lib' + guide + '.so')
+    keyboard = Path(get_package_prefix('keyboard_input')) / 'lib/keyboard_input/keyboard_input'
+    root = install.parent.parent if install.parent.name == 'ros2_ws' else install.parent
+    recorder = root / 'flight_logs' / 'record_ab45.py'
+    # A source-only sync can leave a stale binary selecting the old single actor.
+    if (b'Run005 ready | 4 C-14200 | 5 S-14450' not in plugin.read_bytes() or
+            'C-14200'.encode('utf-16-le') not in keyboard.read_bytes()):
+        raise RuntimeError('本机主控和键盘尚未同时更新到 Run-005，已取消启动')
+    if not recorder.is_file():
+        raise RuntimeError(f'缺少双键采集器 {recorder}')
+    return recorder
+
+
 def launch_setup(context):
     install = local_install()
     description_name = LaunchConfiguration('pkg_description').perform(context)
@@ -100,8 +135,7 @@ def launch_setup(context):
             raise RuntimeError(f'{name} 解析到了其他工作区：{prefix}。请加载 {install}/local_setup.bash。')
     controller_share = Path(get_package_share_directory('sysu219_guide_controller'))
     if flat_v1:
-        profile = runpy.run_path(str(controller_share / 'launch' / 'flat_v1_profile.py'))
-        profile['require_flat_v1'](controller_share / 'model')
+        recorder = require_run005(controller_share, install)
     else:
         require_pure_policy(controller_share / 'model', kind)
 
@@ -125,7 +159,8 @@ def launch_setup(context):
         package='controller_manager', executable='ros2_control_node',
         parameters=hardware_parameters,
         remappings=[('~/robot_description', '/robot_description')], output='screen',
-        additional_env={'LD_LIBRARY_PATH': os.pathsep.join(filter(None, (
+        additional_env={'SYSU219_RUN005_AB': 'C14200_S14450' if flat_v1 else '',
+                        'LD_LIBRARY_PATH': os.pathsep.join(filter(None, (
             '/opt/onnxruntime/lib', os.environ.get('LD_LIBRARY_PATH'))))},
     )
 
@@ -149,10 +184,8 @@ def launch_setup(context):
     ]
     if flat_v1:
         # Independent observer only. No controller or spawner depends on its lifecycle.
-        root = install.parent.parent if install.parent.name == 'ros2_ws' else install.parent
-        recorder = root / 'flight_logs' / 'record_slot5.py'
         actions.append(ExecuteProcess(
-            cmd=[sys.executable, '-Bu', str(recorder)], name='slot5_passive_capture', output='screen',
+            cmd=[sys.executable, '-Bu', str(recorder)], name='run005_passive_capture', output='screen',
         ))
     if kind == 'hybrid':
         # Resolve the source next to a symlinked launch file, plus regular package installs.

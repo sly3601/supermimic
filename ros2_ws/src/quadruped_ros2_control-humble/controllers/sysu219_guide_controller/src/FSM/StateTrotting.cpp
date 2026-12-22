@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
+#include <cstdlib>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <geometry_msgs/msg/point.hpp>
@@ -14,6 +16,14 @@
 #include "sysu219_guide_controller/robot/QuadrupedRobot.h"
 
 namespace {
+// Set only by the hardware flat_v1 launch. Gazebo and hybrid keep their original slots.
+bool run005Hardware() {
+    const char* profile = std::getenv("SYSU219_RUN005_AB");
+    return profile && std::string(profile) == "C14200_S14450";
+}
+constexpr int kCompareKey = 4;
+constexpr char kControlSha[] = "653f65b88c9b9ae38437805a60a30701caa4556c3eabc4c2e6fcf784e03b9224";
+constexpr char kSymmetrySha[] = "7035e8f4dc1f0d9cd953cd8a015bd72068252376222496e946523d20ba7ec1ba";
 constexpr double kSolvePeriod = 0.008;       // original 125 Hz MPC
 constexpr double kPredictionStep = 0.020;    // original 20 ms MPC grid
 constexpr double kMaxPlanAge = 0.020;       // one policy interval
@@ -108,16 +118,31 @@ StateTrotting::StateTrotting(CtrlInterfaces& interfaces, CtrlComponent& componen
           (interfaces.node->get_parameter("mpc_ppo_foot_tracking").as_bool() ?
                FlatPpoTracker::Mode::FootTrackingMpc : FlatPpoTracker::Mode::FlatMpc),
           hybrid_gait_ && interfaces.node->get_parameter("flat_v1_enabled").as_bool()
-              ? "pure_hybrid_gait_key5.onnx" : ""),
+              ? (run005Hardware() ? "run005/S-14450/pure_hybrid_gait_key5.onnx" :
+                                    "pure_hybrid_gait_key5.onnx") : ""),
       active_tracker_(hybrid_gait_ ? nullptr : &tracker_),
       stand_(interfaces.node->get_parameter("stand_pos").as_double_array()) {
     if (tracker_.usesFlatV1()) {
         try {
+            if (run005Hardware()) {
+                // The flat_v1 branch never builds the legacy hybrid slots. Use one
+                // spare cell for C. Only publish the clock when both actors are ready.
+                auto control = std::make_unique<FlatPpoTracker>(
+                    interfaces, FlatPpoTracker::Mode::HybridGait, "run005/C-14200/pure_hybrid_gait_key5.onnx");
+                if (!control->ready() || !control->usesFlatV1() ||
+                    control->usesEqualHybridPhases() != tracker_.usesEqualHybridPhases())
+                    throw std::runtime_error("C-14200 unavailable or incompatible");
+                hybrid_trackers_.front() = std::move(control);
+            }
             flat_v1_wave_ = std::make_shared<WaveGenerator>(
                 WaveGenerator::kLevelDiagonalTrotPeriod, WaveGenerator::kLevelDiagonalTrotStanceRatio,
                 Vec4(0., 0.5, 0.5, 0.));
-            RCLCPP_INFO(interfaces.node->get_logger(),
-                "SuperMimic V1 ready on key 5, obs[74] pitch 0 rad, Kp 260 / Kd 4.6, body feedforward disabled");
+            if (hybrid_trackers_.front()) {
+                RCLCPP_INFO(interfaces.node->get_logger(), "Run005 ready | 4 C-14200 | 5 S-14450 | 2 FixStand");
+            } else {
+                RCLCPP_INFO(interfaces.node->get_logger(),
+                    "SuperMimic V1 ready on key 5, obs[74] pitch 0 rad, Kp 260 / Kd 4.6, body feedforward disabled");
+            }
         } catch (const std::exception& error) {
             RCLCPP_ERROR(interfaces.node->get_logger(), "V1 disabled: %s", error.what());
         }
@@ -211,8 +236,12 @@ bool StateTrotting::isHybridPolicyKey(int key) {
 bool StateTrotting::selectHybridPolicy(int key) {
     if (!hybrid_gait_) return false;
     if (tracker_.usesFlatV1()) {
-        if (key != kFlatV1Key || !primaryPolicyReady()) return false;
-        active_tracker_ = &tracker_;
+        if (!primaryPolicyReady() || flat_v1_clock_active_) return false;
+        auto* control = hybrid_trackers_.front().get();
+        if (control && (!control->ready() || !control->usesFlatV1())) return false;
+        if (key == kFlatV1Key) active_tracker_ = &tracker_;
+        else if (key == kCompareKey && control) active_tracker_ = control;
+        else return false;
         selected_key_ = key;
         return true;
     }
@@ -277,7 +306,11 @@ void StateTrotting::enter() {
         components_.wave_generator_.swap(flat_v1_wave_);
         flat_v1_clock_active_ = true;
     }
-    if (hybrid_gait_)
+    if (active_tracker_->usesFlatV1() && hybrid_trackers_.front()) {
+        RCLCPP_INFO(ctrl_interfaces_.node->get_logger(), "[HYBRID] entered with policy key %d, period %.3f s, AB checkpoint %s",
+                    selected_key_, components_.wave_generator_->getGaitPeriod(),
+                    active_tracker_ == &tracker_ ? kSymmetrySha : kControlSha);
+    } else if (hybrid_gait_)
         RCLCPP_INFO(ctrl_interfaces_.node->get_logger(), "[HYBRID] entered with policy key %d, period %.3f s",
                     selected_key_, components_.wave_generator_->getGaitPeriod());
     if (local_gait_) return;
