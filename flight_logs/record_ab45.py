@@ -1,4 +1,4 @@
-"""Passive SYSU219 Run-005 hardware 4/5 recorder. No launch, control publishers or service calls."""
+"""Passive SYSU219 hardware and Gazebo 4/5 recorder. No launch, control publishers or service calls."""
 import argparse
 from collections import Counter, deque
 from datetime import datetime
@@ -24,8 +24,10 @@ from rosidl_runtime_py.utilities import get_message
 ROOT = Path(__file__).resolve().parent
 PKG = (ROOT.parent / 'ros2_ws/src/quadruped_ros2_control-humble/controllers/sysu219_guide_controller')
 GUIDE = 'sysu219_guide_controller'
-SLOTS = {'4': 'C-14200', '5': 'S-14450'}
-PINNED = {'C-14200': '653f65b88c9b9ae38437805a60a30701caa4556c3eabc4c2e6fcf784e03b9224',
+SLOTS = {'4': 'B-14300', '5': 'S-14450'}
+GAZEBO_SLOTS = {'4': 'C-14200', '5': 'S-14450'}
+PINNED = {'B-14300': 'e7b63c5cc9477fa3b50323de42643b688c030c762323c84188171108aa19291a',
+          'C-14200': '653f65b88c9b9ae38437805a60a30701caa4556c3eabc4c2e6fcf784e03b9224',
           'S-14450': '7035e8f4dc1f0d9cd953cd8a015bd72068252376222496e946523d20ba7ec1ba'}
 ENTRY = re.compile(r'entered with policy key ([45]),.*?, AB checkpoint ([0-9a-f]{64})$')
 
@@ -216,6 +218,7 @@ class Session:
 class Capture:
     # Also exercised directly offline, with no ROS context or node.
     def __init__(self, gazebo):
+        self.slots = GAZEBO_SLOTS if gazebo else SLOTS
         self.folder = ROOT / ('gazebo' if gazebo else 'hardware')
         self.folder.mkdir(exist_ok=True)
         if self.folder.resolve().parent != ROOT or not os.access(self.folder, os.W_OK):
@@ -269,8 +272,8 @@ class Capture:
                 r.update(identity_verified=False, label=None, identity_conflict=True)
                 return
             self.sha = sha
-            verified = PINNED[SLOTS[key]] == sha
-            r.update(policy_key=int(key), label=SLOTS[key] if verified else None,
+            verified = PINNED[self.slots[key]] == sha
+            r.update(policy_key=int(key), label=self.slots[key] if verified else None,
                      identity_verified=verified, entry_reason='controller_log', entry_ns=now)
             r['slot' + key + '_ns'] = now
             r['slot' + key + '_reason'] = 'controller_log'
