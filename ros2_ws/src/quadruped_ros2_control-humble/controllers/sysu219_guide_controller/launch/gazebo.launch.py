@@ -170,16 +170,17 @@ def launch_setup(context, *args, **kwargs):
         launch_dir = policy_share / 'launch'
         profile = runpy.run_path(str(launch_dir / 'flat_v1_profile.py'))
         # Use the hardware pair's identity pins without launching any hardware actions.
-        pair = runpy.run_path(str(launch_dir / 'robot_hardware.launch.py'))['RUN005']
+        shared = runpy.run_path(str(launch_dir / 'robot_hardware.launch.py'))
+        pair = shared['HARDWARE_PAIR']
         for label, (checkpoint, onnx) in pair.items():
-            folder = policy_share / 'model' / 'run005' / label
+            folder = policy_share / 'model' / label
             profile['require_flat_v1'](folder)
             info = json.loads((folder / 'pure_hybrid_gait_key5.json').read_text())
             if (info['checkpoint_sha256'], info['onnx_sha256'], info['actor_history_length']) != (checkpoint, onnx, 10):
                 raise RuntimeError(f'Gazebo {label} 模型身份或历史长度不符')
         library = Path(physics_debug_path).with_name('libsysu219_guide_controller.so')
-        if b'Run005 ready | 4 C-14200 | 5 S-14450' not in library.read_bytes():
-            raise RuntimeError('Gazebo 控制器尚未编入 Run-005 双键选择')
+        if shared['FLAT_V1_READY'] not in library.read_bytes():
+            raise RuntimeError('Gazebo 控制器与真机双键模型版本不一致')
         # Optional read-only foot contacts for flight_logs. V1 never uses them for actuation.
         plugin_path = Path(physics_debug_path).with_name('libsysu219_gazebo_trim_contact.so')
         if plugin_path.is_file():
@@ -317,7 +318,7 @@ def launch_setup(context, *args, **kwargs):
         *([com_visualizer] if policy in ('flat', 'tracking') and 'libgazebo_ros_p3d.so' not in missing else []),
 
         # Gazebo loads the guide in gzserver, not in the controller spawner.
-        SetEnvironmentVariable('SYSU219_RUN005_AB', 'C14200_S14450' if flat_v1 else ''),
+        SetEnvironmentVariable('SYSU219_RUN005_AB', shared['FLAT_V1_PROFILE'] if flat_v1 else ''),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
                 [

@@ -50,7 +50,7 @@ public:
         layout->addWidget(new QLabel(QStringLiteral("W/S 前后   Z/C 左右   A/D 转向"), this));
         layout->addWidget(new QLabel(QStringLiteral("支持组合键的策略可同时控制三轴，各轴长按 3 秒到上限"), this));
         layout->addWidget(new QLabel(QStringLiteral("1 被动   2 固定姿态   8 趴下   空格清零"), this));
-        layout->addWidget(new QLabel(QStringLiteral("真机 4 B-14300    Gazebo 4 C-14200    5 S-14450    2 回固定站姿"), this));
+        layout->addWidget(new QLabel(QStringLiteral("真机 / Gazebo    4 011-14350    5 012-14450    2 回固定站姿"), this));
         layout->addWidget(new QLabel(QStringLiteral("旧步态 hybrid 3 / 4 / 6 / 7 / 9"), this));
         refreshStatus();
     }

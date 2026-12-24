@@ -89,22 +89,16 @@ def after_success(process, next_process):
 
 
 
-# Gazebo imports RUN005. Hardware shares its key 5 actor and keeps the flat_v1 ABI.
-RUN005 = {
-    'C-14200': (
-        '653f65b88c9b9ae38437805a60a30701caa4556c3eabc4c2e6fcf784e03b9224',
-        'f92db61b0cd01b7332f1cde403576fb338a6693b809f022e26f6f0fb2d908bd2'),
-    'S-14450': (
-        '7035e8f4dc1f0d9cd953cd8a015bd72068252376222496e946523d20ba7ec1ba',
-        '3f55ad19c9b5675cb8d2aa248380df533903e20af246b9832db077ec6ca78efc'),
-}
-
-
+# One flat_v1 model manifest for hardware and Gazebo, in keyboard order.
+FLAT_V1_PROFILE = 'R01114350_R01214450'
+FLAT_V1_READY = b'flat_v1 ready | 4 011-14350 | 5 012-14450'
 HARDWARE_PAIR = {
-    'run006/B-14300': (
-        'e7b63c5cc9477fa3b50323de42643b688c030c762323c84188171108aa19291a',
-        'ee0cab45dc685dbff46f43ef9094f794910fede58e92582ebd3cec07482959a8'),
-    'run005/S-14450': RUN005['S-14450'],
+    'run011/011-14350': (
+        '894611cdc58891566aa372ab46492927651283f16ea7003ba8590cb674da352e',
+        'dbcc3967e5a1821c1328d3bd2feca5082a4b463b5134c95b5bca2ad633b61fd9'),
+    'run012/012-14450': (
+        'cd97860ee518fa337008c82b6bd2210b53bf0ef2ccffa3d77b7f3c86e695c55c',
+        '13a3fbbf428378f453a138cddf72184e1a25f8ee8f80dca3f08ab41661e24276'),
 }
 
 
@@ -123,9 +117,9 @@ def require_hardware_pair(share, install):
     root = install.parent.parent if install.parent.name == 'ros2_ws' else install.parent
     recorder = root / 'flight_logs' / 'record_ab45.py'
     # A source-only sync can leave a stale binary selecting the old single actor.
-    if (b'Hardware ready | 4 B-14300 | 5 S-14450' not in plugin.read_bytes() or
-            'B-14300'.encode('utf-16-le') not in keyboard.read_bytes()):
-        raise RuntimeError('本机主控和键盘尚未同时更新到真机 4 B-14300 / 5 S-14450，已取消启动')
+    if (FLAT_V1_READY not in plugin.read_bytes() or
+            '011-14350'.encode('utf-16-le') not in keyboard.read_bytes()):
+        raise RuntimeError('本机主控和键盘尚未同时更新到真机 4 011-14350 / 5 012-14450，已取消启动')
     if not recorder.is_file():
         raise RuntimeError(f'缺少双键采集器 {recorder}')
     record = runpy.run_path(str(recorder))
@@ -172,7 +166,7 @@ def launch_setup(context):
         package='controller_manager', executable='ros2_control_node',
         parameters=hardware_parameters,
         remappings=[('~/robot_description', '/robot_description')], output='screen',
-        additional_env={'SYSU219_RUN005_AB': 'B14300_S14450' if flat_v1 else '',
+        additional_env={'SYSU219_RUN005_AB': FLAT_V1_PROFILE if flat_v1 else '',
                         'LD_LIBRARY_PATH': os.pathsep.join(filter(None, (
             '/opt/onnxruntime/lib', os.environ.get('LD_LIBRARY_PATH'))))},
     )
