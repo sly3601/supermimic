@@ -1,0 +1,155 @@
+rosbag2_bagfile_information:
+  version: 5
+  storage_identifier: sqlite3
+  duration:
+    nanoseconds: 24104767867
+  starting_time:
+    nanoseconds_since_epoch: 1798089595685251876
+  message_count: 71819
+  topics_with_message_count:
+    - topic_metadata:
+        name: /contact_shadow_inekf/twist
+        type: geometry_msgs/msg/TwistWithCovarianceStamped
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+    - topic_metadata:
+        name: /contact_shadow_inekf/pose
+        type: geometry_msgs/msg/PoseWithCovarianceStamped
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+    - topic_metadata:
+        name: /shadow_inekf/diagnostics
+        type: std_msgs/msg/Float64MultiArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 569
+    - topic_metadata:
+        name: /shadow_inekf/twist
+        type: geometry_msgs/msg/TwistWithCovarianceStamped
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 569
+    - topic_metadata:
+        name: /contact_shadow_inekf/diagnostics
+        type: std_msgs/msg/Float64MultiArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+    - topic_metadata:
+        name: /shadow_inekf/pose
+        type: geometry_msgs/msg/PoseWithCovarianceStamped
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 569
+    - topic_metadata:
+        name: /joint_states
+        type: sensor_msgs/msg/JointState
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 12053
+    - topic_metadata:
+        name: /imu_sensor_broadcaster/imu
+        type: sensor_msgs/msg/Imu
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 12053
+    - topic_metadata:
+        name: /dynamic_joint_states
+        type: control_msgs/msg/DynamicJointState
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 12053
+    - topic_metadata:
+        name: /control_input
+        type: control_input_msgs/msg/Inputs
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 3
+    - topic_metadata:
+        name: /trotting_motion_input
+        type: control_input_msgs/msg/Inputs
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 1014
+    - topic_metadata:
+        name: /trotting_active
+        type: std_msgs/msg/Empty
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 1113
+    - topic_metadata:
+        name: /ppo/filtered_horizontal_velocity
+        type: visualization_msgs/msg/MarkerArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 1113
+    - topic_metadata:
+        name: /body_debug
+        type: std_msgs/msg/Float64MultiArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 6027
+    - topic_metadata:
+        name: /joint_cmd_states
+        type: sensor_msgs/msg/JointState
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 6027
+    - topic_metadata:
+        name: /tf
+        type: tf2_msgs/msg/TFMessage
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 18649
+    - topic_metadata:
+        name: /contact_shadow_inekf/contact_diagnostics
+        type: std_msgs/msg/Float64MultiArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+    - topic_metadata:
+        name: /rosout
+        type: rcl_interfaces/msg/Log
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 7
+    - topic_metadata:
+        name: /diagnostics
+        type: diagnostic_msgs/msg/DiagnosticArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+  compression_format: ""
+  compression_mode: ""
+  relative_file_paths:
+    - streams_0.db3
+    - streams_1.db3
+    - streams_2.db3
+    - streams_3.db3
+  files:
+    - path: streams_0.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798089595685251876
+      duration:
+        nanoseconds: 6126361249
+      message_count: 17976
+    - path: streams_1.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798089601813246740
+      duration:
+        nanoseconds: 6104670623
+      message_count: 18288
+    - path: streams_2.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798089607919786318
+      duration:
+        nanoseconds: 6115556270
+      message_count: 18318
+    - path: streams_3.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798089614035515105
+      duration:
+        nanoseconds: 5754504638
+      message_count: 17237
