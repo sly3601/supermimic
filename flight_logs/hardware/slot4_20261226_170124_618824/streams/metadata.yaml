@@ -1,0 +1,197 @@
+rosbag2_bagfile_information:
+  version: 5
+  storage_identifier: sqlite3
+  duration:
+    nanoseconds: 55428127171
+  starting_time:
+    nanoseconds_since_epoch: 1798275684618653445
+  message_count: 165137
+  topics_with_message_count:
+    - topic_metadata:
+        name: /contact_shadow_inekf/twist
+        type: geometry_msgs/msg/TwistWithCovarianceStamped
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+    - topic_metadata:
+        name: /contact_shadow_inekf/pose
+        type: geometry_msgs/msg/PoseWithCovarianceStamped
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+    - topic_metadata:
+        name: /shadow_inekf/diagnostics
+        type: std_msgs/msg/Float64MultiArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 1262
+    - topic_metadata:
+        name: /shadow_inekf/twist
+        type: geometry_msgs/msg/TwistWithCovarianceStamped
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 1262
+    - topic_metadata:
+        name: /contact_shadow_inekf/diagnostics
+        type: std_msgs/msg/Float64MultiArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+    - topic_metadata:
+        name: /shadow_inekf/pose
+        type: geometry_msgs/msg/PoseWithCovarianceStamped
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 1262
+    - topic_metadata:
+        name: /joint_states
+        type: sensor_msgs/msg/JointState
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 27715
+    - topic_metadata:
+        name: /imu_sensor_broadcaster/imu
+        type: sensor_msgs/msg/Imu
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 27715
+    - topic_metadata:
+        name: /dynamic_joint_states
+        type: control_msgs/msg/DynamicJointState
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 27715
+    - topic_metadata:
+        name: /control_input
+        type: control_input_msgs/msg/Inputs
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 3
+    - topic_metadata:
+        name: /trotting_motion_input
+        type: control_input_msgs/msg/Inputs
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 2448
+    - topic_metadata:
+        name: /trotting_active
+        type: std_msgs/msg/Empty
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 2595
+    - topic_metadata:
+        name: /ppo/filtered_horizontal_velocity
+        type: visualization_msgs/msg/MarkerArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 2595
+    - topic_metadata:
+        name: /body_debug
+        type: std_msgs/msg/Float64MultiArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 13858
+    - topic_metadata:
+        name: /joint_cmd_states
+        type: sensor_msgs/msg/JointState
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 13858
+    - topic_metadata:
+        name: /tf
+        type: tf2_msgs/msg/TFMessage
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 42834
+    - topic_metadata:
+        name: /contact_shadow_inekf/contact_diagnostics
+        type: std_msgs/msg/Float64MultiArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+    - topic_metadata:
+        name: /rosout
+        type: rcl_interfaces/msg/Log
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 15
+    - topic_metadata:
+        name: /diagnostics
+        type: diagnostic_msgs/msg/DiagnosticArray
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 0
+  compression_format: ""
+  compression_mode: ""
+  relative_file_paths:
+    - streams_0.db3
+    - streams_1.db3
+    - streams_2.db3
+    - streams_3.db3
+    - streams_4.db3
+    - streams_5.db3
+    - streams_6.db3
+    - streams_7.db3
+    - streams_8.db3
+    - streams_9.db3
+  files:
+    - path: streams_0.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275684618653445
+      duration:
+        nanoseconds: 6197897237
+      message_count: 17809
+    - path: streams_1.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275690816736474
+      duration:
+        nanoseconds: 6127927612
+      message_count: 18256
+    - path: streams_2.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275696944693177
+      duration:
+        nanoseconds: 6104052386
+      message_count: 18279
+    - path: streams_3.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275703048782302
+      duration:
+        nanoseconds: 6085777946
+      message_count: 18217
+    - path: streams_4.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275709134761393
+      duration:
+        nanoseconds: 6121850477
+      message_count: 18338
+    - path: streams_5.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275715258525266
+      duration:
+        nanoseconds: 6108263140
+      message_count: 18291
+    - path: streams_6.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275721366819001
+      duration:
+        nanoseconds: 6120009315
+      message_count: 18327
+    - path: streams_7.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275727487010801
+      duration:
+        nanoseconds: 6147777501
+      message_count: 18415
+    - path: streams_8.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275733634955198
+      duration:
+        nanoseconds: 6089761543
+      message_count: 18239
+    - path: streams_9.db3
+      starting_time:
+        nanoseconds_since_epoch: 1798275739724916132
+      duration:
+        nanoseconds: 321864484
+      message_count: 966
