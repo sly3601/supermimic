@@ -90,12 +90,12 @@ def after_success(process, next_process):
 
 
 # One flat_v1 model manifest for hardware and Gazebo, in keyboard order.
-FLAT_V1_PROFILE = 'R01114350_R01214450'
-FLAT_V1_READY = b'flat_v1 ready | 4 011-14350 | 5 012-14450'
+FLAT_V1_PROFILE = 'R02814950_R01214450'
+FLAT_V1_READY = b'flat_v1 ready | 4 028-14950 | 5 012-14450'
 HARDWARE_PAIR = {
-    'run011/011-14350': (
-        '894611cdc58891566aa372ab46492927651283f16ea7003ba8590cb674da352e',
-        'dbcc3967e5a1821c1328d3bd2feca5082a4b463b5134c95b5bca2ad633b61fd9'),
+    'run028/028-14950': (
+        '10286be015df6026aad8158019cfd519ba23e1d9cef6d29b1f83e1641a66f6c5',
+        'ddad1c2c8f0f6a2b1cad6d83f9c303b48cb3462be9f222c71eff91026d907c1e'),
     'run012/012-14450': (
         'cd97860ee518fa337008c82b6bd2210b53bf0ef2ccffa3d77b7f3c86e695c55c',
         '13a3fbbf428378f453a138cddf72184e1a25f8ee8f80dca3f08ab41661e24276'),
@@ -118,8 +118,8 @@ def require_hardware_pair(share, install):
     recorder = root / 'flight_logs' / 'record_ab45.py'
     # A source-only sync can leave a stale binary selecting the old single actor.
     if (FLAT_V1_READY not in plugin.read_bytes() or
-            '011-14350'.encode('utf-16-le') not in keyboard.read_bytes()):
-        raise RuntimeError('本机主控和键盘尚未同时更新到真机 4 011-14350 / 5 012-14450，已取消启动')
+            '028-14950'.encode('utf-16-le') not in keyboard.read_bytes()):
+        raise RuntimeError('本机主控和键盘尚未同时更新到真机 4 028-14950 / 5 012-14450，已取消启动')
     if not recorder.is_file():
         raise RuntimeError(f'缺少双键采集器 {recorder}')
     record = runpy.run_path(str(recorder))

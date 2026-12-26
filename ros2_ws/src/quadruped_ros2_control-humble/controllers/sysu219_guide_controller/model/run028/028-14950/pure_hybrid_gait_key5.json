@@ -1,0 +1,169 @@
+{
+  "checkpoint": "model_14950.pt",
+  "checkpoint_sha256": "10286be015df6026aad8158019cfd519ba23e1d9cef6d29b1f83e1641a66f6c5",
+  "run": "Run-028-FlatBody",
+  "iteration": 14950,
+  "git_commit": "bef0f55b3e7ef23b2ddf6f7b21cd53e1a62452db",
+  "contract": {
+    "id": "sysu219.supermimic_flat76_history10.v1",
+    "observation_width": 760,
+    "observation_terms": [
+      "base_ang_vel",
+      "projected_gravity",
+      "velocity_commands",
+      "joint_pos",
+      "joint_vel",
+      "actions",
+      "local_gait_reference",
+      "odometry_linear_velocity",
+      "pitch_target",
+      "standing_yaw_error"
+    ],
+    "actor_joint_order": [
+      "FL_hip_joint",
+      "FR_hip_joint",
+      "RL_hip_joint",
+      "RR_hip_joint",
+      "FL_thigh_joint",
+      "FR_thigh_joint",
+      "RL_thigh_joint",
+      "RR_thigh_joint",
+      "FL_calf_joint",
+      "FR_calf_joint",
+      "RL_calf_joint",
+      "RR_calf_joint"
+    ],
+    "q0_rad": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.899420240848,
+      0.899420240848,
+      0.992370954531,
+      0.992370954531,
+      -1.453994486517,
+      -1.453994486517,
+      -1.380859671511,
+      -1.380859671511
+    ],
+    "policy_period_s": 0.02,
+    "controller_period_s": 0.004,
+    "action_scale_rad": 0.25,
+    "raw_action_limit": 3.0,
+    "kp": [
+      260.0,
+      260.0,
+      260.0,
+      260.0,
+      260.0,
+      260.0,
+      260.0,
+      260.0,
+      260.0,
+      260.0,
+      260.0,
+      260.0
+    ],
+    "kd": [
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6,
+      4.6
+    ],
+    "joint_bounds_by_type_rad": [
+      [
+        -0.638,
+        0.748
+      ],
+      [
+        -0.623,
+        1.65
+      ],
+      [
+        -2.322,
+        -0.888
+      ]
+    ],
+    "entry_duration_s": 0.5,
+    "target_smoothing_each_tau_s": 0.01,
+    "velocity_frame": "current heading axes in XY, world Z",
+    "planar_velocity_source": "inekf_10hz",
+    "odometry_velocity_alpha": 0.6726238018,
+    "planar_velocity_columns_zero_based": [
+      71,
+      72
+    ],
+    "command_abs_limits": [
+      0.2,
+      0.2,
+      0.3
+    ],
+    "forward_only": false,
+    "period_s": 0.99,
+    "stance_s": 0.66,
+    "swing_s": 0.33,
+    "phase_leg_order": [
+      "FR",
+      "FL",
+      "RR",
+      "RL"
+    ],
+    "phase_bias_s": [
+      0.0,
+      0.495,
+      0.495,
+      0.0
+    ],
+    "entry_cycle": 0.5,
+    "gait_reference_lookahead_s": 0.02,
+    "training_gait_reference_command_filter_tau_s": 0.18,
+    "command_slew_m_s2": 0.5,
+    "yaw_command_slew_rad_s2": 0.75,
+    "gait_reference_swing_height_m": 0.07,
+    "gait_reference_forward_bias_m": 0.0,
+    "pitch_target_rad": 0.0,
+    "heading_target": "first post-entry IMU heading plus integrated shaped yaw rate",
+    "planar_command_norm_limit_m_s": 0.2,
+    "keyboard_planar_speed_limit_m_s": 0.15,
+    "gait_reference_swing_apex_hold_s": 0.0,
+    "gait_reference_swing_lift_scale": "binary per-leg activity latched at lift-off",
+    "stop_at_zero": "finish active swing and stand, with at most two conditional half-height recovery steps on deployment",
+    "training_contract_id": "sysu219.pure_hybrid_gait76.fixedstand_standard_trot.v2",
+    "support_posture_bias_m": 0.035,
+    "support_posture_rate_limit_m_s": 0.12,
+    "full_stance_kp_scale": 1.0,
+    "full_stance_transition_s": 0.04,
+    "attitude_trim_training_gain_range": [
+      0.0,
+      1.5
+    ],
+    "frame_observation_width": 76,
+    "history_length": 10,
+    "history_order": "oldest_to_newest",
+    "history_initialization": "repeat_first_observation",
+    "goal_from_last_frame": [
+      6,
+      9
+    ],
+    "policy_algorithm": "SuperMimic"
+  },
+  "contract_sha256": "01a184396f9455c30fb39b2ae5cc4a1ee6a4fd92afd5f543e49aeb35e4c29ea3",
+  "onnx_sha256": "ddad1c2c8f0f6a2b1cad6d83f9c303b48cb3462be9f222c71eff91026d907c1e",
+  "onnx_reference_vs_torch_max_abs": 1.1920928955078125e-06,
+  "training_stop_recovery_steps": 0,
+  "training_heading_target": "first post-entry IMU heading plus integrated raw yaw rate",
+  "actor_contract_id": "sysu219.supermimic.run001.v1",
+  "actor_contract_sha256": "f3b0e7d97c212c60f89ee0b6341e538ba08c73d4fb7e3f4235de4eca72973918",
+  "actor_history_length": 10,
+  "source_onnx_sha256": "3cbf75536004e95fab19d3de0c7bc3d329a9fa0002d87c4cff8141a9fa5e7016",
+  "keyboard_slot": 5
+}

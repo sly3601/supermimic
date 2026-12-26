@@ -24,13 +24,13 @@ struct Slot4Profile {
 };
 const Slot4Profile* slot4Profile() {
     static constexpr Slot4Profile common{
-        "run011/011-14350/pure_hybrid_gait_key5.onnx",
-        "894611cdc58891566aa372ab46492927651283f16ea7003ba8590cb674da352e",
-        "flat_v1 ready | 4 011-14350 | 5 012-14450 | 2 FixStand"};
+        "run028/028-14950/pure_hybrid_gait_key5.onnx",
+        "10286be015df6026aad8158019cfd519ba23e1d9cef6d29b1f83e1641a66f6c5",
+        "flat_v1 ready | 4 028-14950 | 5 012-14450 | 2 FixStand"};
     static const Slot4Profile* const selected = []() -> const Slot4Profile* {
         const char* value = std::getenv("SYSU219_RUN005_AB");
         const std::string profile = value ? value : "";
-        if (profile == "R01114350_R01214450") return &common;
+        if (profile == "R02814950_R01214450") return &common;
         return nullptr;
     }();
     return selected;

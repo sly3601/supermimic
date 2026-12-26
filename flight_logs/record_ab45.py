@@ -24,9 +24,9 @@ from rosidl_runtime_py.utilities import get_message
 ROOT = Path(__file__).resolve().parent
 PKG = (ROOT.parent / 'ros2_ws/src/quadruped_ros2_control-humble/controllers/sysu219_guide_controller')
 GUIDE = 'sysu219_guide_controller'
-SLOTS = {'4': '011-14350', '5': '012-14450'}
+SLOTS = {'4': '028-14950', '5': '012-14450'}
 GAZEBO_SLOTS = SLOTS
-PINNED = {'011-14350': '894611cdc58891566aa372ab46492927651283f16ea7003ba8590cb674da352e',
+PINNED = {'028-14950': '10286be015df6026aad8158019cfd519ba23e1d9cef6d29b1f83e1641a66f6c5',
           '012-14450': 'cd97860ee518fa337008c82b6bd2210b53bf0ef2ccffa3d77b7f3c86e695c55c'}
 ENTRY = re.compile(r'entered with policy key ([45]),.*?, AB checkpoint ([0-9a-f]{64})$')
 
